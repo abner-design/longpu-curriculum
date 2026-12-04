@@ -114,24 +114,17 @@
       defaultWeeklyMode: 'chair',
       allowedViews: ['review-checklist', 'ai-audit'],
       showChairTab: false
-    },
-    admin: {
-      label: '課研組長／行政',
-      defaultView: 'kanban',
-      defaultWeeklyMode: 'chair',
-      allowedViews: ['kanban', 'admin-settings', 'review-checklist', 'weekly', 'ai-audit', 'library', 'wizard'],
-      showChairTab: true
     }
   };
+
+  const ADMIN_WORKSPACE_URL = 'https://script.google.com/a/macros/apps.ntpc.edu.tw/s/AKfycbw6TZW2ukItpODl0MecvUkl5Swgeo-8-XD_dJmGzjOuH36s0WhR7nsUChAgrJrTf7jK/exec?workspace=admin';
 
   const VIEWS_META = {
     wizard:             { title: '撰寫步驟精靈' },
     'ai-audit':         { title: 'AI 檢核助理員' },
     weekly:             { title: '法定議題與校本週次' },
     library:            { title: '歷年與廠商資料庫' },
-    'review-checklist': { title: '領域初審 ＆ 課發會審查檢核表' },
-    kanban:             { title: '全校進度看板' },
-    'admin-settings':   { title: '學年度與課程設定' }
+    'review-checklist': { title: '領域初審 ＆ 課發會審查檢核表' }
   };
 
   const REVIEW_DOMAINS = [
@@ -311,14 +304,6 @@
     }
   };
 
-  const defaultKanbanStatus = () => {
-    const map = {};
-    DRIVE.domains.forEach((d, i) => {
-      map[d.id] = i < 3 ? 'writing' : i < 6 ? 'review' : i === 6 ? 'submitted' : 'todo';
-    });
-    return map;
-  };
-
   function cloneDefaultSettings() {
     return JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
   }
@@ -341,7 +326,6 @@
   const state = {
     teacherName: initialTeacherName,
     settings: mergeSettings(LS.load('lp115_ws_settings', null)),
-    settingsDraft: null,
     role: LS.load('lp115_ws_role', 'teacher'),
     view: LS.load('lp115_ws_view', 'wizard'),
     wizardStep: 1,
@@ -388,14 +372,11 @@
       conflict: null,
       editingNamesStage: '',
       lastSyncAt: ''
-    },
-    kanbanStatus: LS.load('lp115_ws_kanban', defaultKanbanStatus()),
-    kanbanFilter: 'all',
-    liveDomainStats: {}
+    }
   };
 
   if (!VIEWS_META[state.view]) state.view = 'wizard';
-  if (!ROLES[state.role]) state.role = 'teacher';
+  if (!Object.hasOwn(ROLES, state.role)) state.role = 'teacher';
 
   function toast(msg) {
     const el = document.getElementById('toast');
@@ -487,64 +468,11 @@
       const d = await res.json();
       if (d.ok && d.settings) {
         state.settings = mergeSettings(d.settings);
-        if (state.view !== 'admin-settings') state.settingsDraft = null;
         LS.save('lp115_ws_settings', state.settings);
         syncEntryPortalUI();
         renderWorkspace();
       }
     } catch {}
-  }
-
-  async function savePlatformSettings(nextSettings, opts = {}) {
-    const silent = Boolean(opts.silent);
-    const skipRender = Boolean(opts.skipRender);
-    const payload = {
-      ...nextSettings,
-      updatedBy: (state.teacherName || '').trim() || '課研組長'
-    };
-    state.settings = mergeSettings({ ...payload, updatedAt: new Date().toISOString() });
-    LS.save('lp115_ws_settings', state.settings);
-    if (window.location.protocol !== 'file:') {
-      try {
-        const res = await fetch('/api/platform-settings', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-        const d = await res.json();
-        if (res.ok && d.settings) {
-          state.settings = mergeSettings(d.settings);
-          LS.save('lp115_ws_settings', state.settings);
-        }
-      } catch {}
-    }
-    if (!skipRender) {
-      state.settingsDraft = null;
-    }
-    syncEntryPortalUI();
-    syncChrome();
-    if (!silent) {
-      toast(`已儲存並套用「${state.settings.academicYear} 學年度${state.settings.semester}學期」課程設定`);
-    }
-    if (!skipRender) {
-      renderWorkspace();
-    }
-  }
-
-  let _admSaveTimer = null;
-  function queueAutoSaveSettings(draftObj, rerender = false) {
-    // 立即同步至前端 state.settings，確保切換至其他頁面（如正式繳交上傳）100% 即時連動
-    state.settings = mergeSettings(JSON.parse(JSON.stringify(draftObj)));
-    LS.save('lp115_ws_settings', state.settings);
-    syncEntryPortalUI();
-    syncChrome();
-    if (rerender) {
-      renderWorkspace();
-    }
-    clearTimeout(_admSaveTimer);
-    _admSaveTimer = setTimeout(() => {
-      savePlatformSettings(draftObj, { silent: true, skipRender: true });
-    }, 320);
   }
 
   function getReviewDomainList() {
@@ -701,7 +629,7 @@
   }
 
   async function patchReviewDomain(domainId, opPayload) {
-    if (state.role === 'reviewer') return null;
+    if (state.role !== 'domain') return null;
     const who = (state.teacherName || '').trim();
     const cur = normalizeClientReviewRec(state.review.records[domainId]);
     const nowIso = new Date().toISOString();
@@ -824,19 +752,6 @@
     state.review.records[domainId] = next;
     LS.save('lp115_ws_review_records', state.review.records);
     return { ok: true, offline: true };
-  }
-
-  async function tryFetchLiveOverview() {
-    if (window.location.protocol === 'file:') return;
-    try {
-      const res = await fetch('/api/overview');
-      if (!res.ok) return;
-      const data = await res.json();
-      const map = {};
-      (data.ministryDomains || []).forEach((d) => { map[d.name.slice(0, 2)] = d; });
-      state.liveDomainStats = map;
-      if (state.view === 'kanban') renderWorkspace();
-    } catch {}
   }
 
   function formatShortTime(iso) {
@@ -2049,9 +1964,9 @@
     const totalItems = items.length;
     const rec = normalizeClientReviewRec(state.review.records[selected.id]);
 
-    const isInitialRole = state.role === 'domain' || state.role === 'admin';
+    const isInitialRole = state.role === 'domain';
     const isReadOnly = state.role === 'reviewer';
-    const isFinalRole = state.role === 'admin';
+    const isFinalRole = false;
     const initDone = items.filter((it) => rec.initialChecks?.[it.id]).length;
     const finalDone = items.filter((it) => rec.finalChecks?.[it.id]).length;
     const cnGrade = { '1': '一', '2': '二', '3': '三', '4': '四', '5': '五', '6': '六' };
@@ -2186,7 +2101,7 @@
           <p class="callout" style="margin:0 0 16px;">領域初審教師填完審查表後，請先點「匯出填妥表 4」下載表件，再上傳至<a href="${DRIVE.checklists}" target="_blank" rel="noopener">雲端表四資料夾</a>內的「已檢閱完成(請放入此)」。</p>
         ` : ''}
 
-        ${(state.role === 'reviewer' || state.role === 'admin') ? `
+        ${isReadOnly ? `
           <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px;">
             <a class="btn btn-secondary btn-sm" href="${DRIVE.checklists}" target="_blank" rel="noopener">4-審查檢核表總夾 ${ICONS.ext}</a>
             <a class="btn btn-secondary btn-sm" href="${DRIVE.returned7}" target="_blank" rel="noopener">7-課發會審退區 ${ICONS.ext}</a>
@@ -2370,251 +2285,6 @@
     `;
   }
 
-  // ==========================================================================
-  // View 6: 全校進度看板（課研組長專屬）
-  // ==========================================================================
-  function renderKanban() {
-    const tc = getTermContext();
-    const cols = [
-      { id: 'todo',      label: '未開始' },
-      { id: 'writing',   label: '撰寫中' },
-      { id: 'review',    label: '待檢核' },
-      { id: 'submitted', label: '已繳交' }
-    ];
-
-    const generalCards = tc.hasGeneralOpen
-      ? ['1', '2', '3', '4', '5', '6']
-          .filter((g) => tc.activeGeneralByGrade[g].length > 0)
-          .map((g) => ({
-            id: `gen-g${g}`,
-            name: `${g}年級校訂（${tc.activeGeneralByGrade[g].join('、')}）`,
-            type: '一般校訂',
-            ext: true,
-            isGeneral: true,
-            url: DRIVE.schoolGrades[g]
-          }))
-      : [];
-
-    const allTrackItems = [...DRIVE.domains, ...generalCards];
-
-    const list = allTrackItems.filter((d) => {
-      if (state.kanbanFilter === 'ext') return !!d.ext && !d.isGeneral;
-      if (state.kanbanFilter === 'general') return !!d.isGeneral;
-      if (state.kanbanFilter === 'warn') {
-        const st = state.liveDomainStats[d.name.slice(0, 2)];
-        return st && st.missingPdf > 0;
-      }
-      return true;
-    });
-
-    return `
-      <div class="grid-3" style="margin-bottom:16px;">
-        <a class="link-card" href="${DRIVE.checklists}" target="_blank" rel="noopener">
-          <div class="link-card-left">
-            <div class="link-card-ico">${ICONS.clipboard}</div>
-            <div class="link-card-title" style="white-space:nowrap;">4-審查檢核表</div>
-          </div>
-          ${ICONS.ext}
-        </a>
-        <a class="link-card" href="${DRIVE.legalIssues}" target="_blank" rel="noopener">
-          <div class="link-card-left">
-            <div class="link-card-ico">${ICONS.calendar}</div>
-            <div class="link-card-title" style="white-space:nowrap;">5-各學年法定議題</div>
-          </div>
-          ${ICONS.ext}
-        </a>
-        <a class="link-card" href="${DRIVE.fixed8}" target="_blank" rel="noopener">
-          <div class="link-card-left">
-            <div class="link-card-ico">${ICONS.folder}</div>
-            <div class="link-card-title" style="white-space:nowrap;">8-修正完課程計畫</div>
-          </div>
-          ${ICONS.ext}
-        </a>
-      </div>
-
-      <div class="zone-select" style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:16px;">
-        <div class="chip-row">
-          <button type="button" class="chip-select ${state.kanbanFilter === 'all' ? 'active' : ''}" data-kb-filter="all">全部（${allTrackItems.length} 項）</button>
-          <button type="button" class="chip-select ${state.kanbanFilter === 'ext' ? 'active' : ''}" data-kb-filter="ext">僅看英轉・資轉</button>
-          ${tc.hasGeneralOpen ? `<button type="button" class="chip-select ${state.kanbanFilter === 'general' ? 'active' : ''}" data-kb-filter="general">僅看一般校訂（${generalCards.length}）</button>` : ''}
-          <button type="button" class="chip-select ${state.kanbanFilter === 'warn' ? 'active' : ''}" data-kb-filter="warn">僅看缺 PDF 預警</button>
-        </div>
-        <button type="button" class="btn btn-secondary btn-sm" id="kb-reset">${ICONS.refresh} 重設示範狀態</button>
-      </div>
-
-      <div class="kanban-board">
-        ${cols.map((col, colIdx) => {
-          const items = list.filter((d) => (state.kanbanStatus[d.id] || 'todo') === col.id);
-          return `
-            <div class="kb-col" data-kb-col="${col.id}">
-              <div class="kb-head">
-                <span>${col.label}</span>
-                <span class="kb-count">${items.length}</span>
-              </div>
-              ${items.map((d) => {
-                const live = d.isGeneral ? null : state.liveDomainStats[d.name.slice(0, 2)];
-                return `
-                  <article class="kb-card ${d.ext ? 'is-school-ext' : ''}" draggable="true" data-kb-card="${d.id}">
-                    <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
-                      <span class="tag ${d.isGeneral ? 'tag-warn' : d.ext ? 'tag-ok' : 'tag-neutral'}">${esc(d.type)}</span>
-                      ${live && live.missingPdf > 0 ? `<span class="tag tag-danger">缺 PDF ${live.missingPdf}</span>` : ''}
-                    </div>
-                    <div class="kb-title">${esc(d.name)}</div>
-                    ${live ? `<div class="kb-meta">雲端 ${live.totalFiles} 檔（Word+PDF 齊全 ${live.completePairs} 組）</div>` : ''}
-                    <div class="kb-actions">
-                      <a class="btn btn-secondary btn-sm" style="height:28px; padding:0 9px;" href="${d.url}" target="_blank" rel="noopener">雲端夾 ${ICONS.ext}</a>
-                      <div style="display:flex; gap:4px;">
-                        ${colIdx > 0 ? `<button type="button" class="btn btn-ghost btn-sm" style="height:28px; padding:0 7px;" data-kb-move="${d.id}" data-kb-to="${cols[colIdx - 1].id}" title="移至上一階段">◀</button>` : ''}
-                        ${colIdx < cols.length - 1 ? `<button type="button" class="btn btn-ghost btn-sm" style="height:28px; padding:0 7px;" data-kb-move="${d.id}" data-kb-to="${cols[colIdx + 1].id}" title="移至下一階段">▶</button>` : ''}
-                      </div>
-                    </div>
-                  </article>
-                `;
-              }).join('')}
-            </div>
-          `;
-        }).join('')}
-      </div>
-
-      ${(!tc.hasGeneralOpen || !tc.hasSpedOpen) ? `
-        <div class="locked-panel" style="margin-top:16px;">
-          ${ICONS.lock}
-          <span>${tc.termTag}目前鎖定：${[!tc.hasGeneralOpen ? '一般校訂' : '', !tc.hasSpedOpen ? '特殊教育' : ''].filter(Boolean).join('、')}</span>
-        </div>
-      ` : ''}
-    `;
-  }
-
-  // ==========================================================================
-  // View 7: 學年度與課程設定（課研組長永續管理中心）
-  // ==========================================================================
-  function ensureSettingsDraft() {
-    if (!state.settingsDraft) {
-      state.settingsDraft = JSON.parse(JSON.stringify(state.settings));
-    }
-    return state.settingsDraft;
-  }
-
-  function renderAdminSettings() {
-    const d = ensureSettingsDraft();
-    const previewTc = getTermContext(d);
-
-    return `
-      <section class="panel">
-        <div class="panel-head">
-          <h2 class="panel-title">學年度、學期與各年級校訂課程連動設定</h2>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-preset-term1">套用上學期預設</button>
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-preset-term2">套用下學期預設</button>
-            <button type="button" class="btn btn-primary btn-sm" id="btn-save-settings">儲存並全站套用</button>
-          </div>
-        </div>
-
-        <div class="zone-select" style="margin-bottom:16px;">
-          <div class="zone-header"><span>1. 學年度、學期與週次基準</span></div>
-          <div class="grid-3">
-            <div class="field" style="margin:0;">
-              <label for="adm-year">學年度</label>
-              <input id="adm-year" type="text" value="${esc(d.academicYear)}" placeholder="例：115" />
-            </div>
-            <div class="field" style="margin:0;">
-              <label>學期切換</label>
-              <div class="seg-group" style="width:100%; display:grid; grid-template-columns:1fr 1fr; height:40px; align-items:center;">
-                <button type="button" class="seg-btn ${d.semester === '上' ? 'active' : ''}" data-adm-sem="上">上學期</button>
-                <button type="button" class="seg-btn ${d.semester === '下' ? 'active' : ''}" data-adm-sem="下">下學期</button>
-              </div>
-            </div>
-            <div class="field" style="margin:0;">
-              <label>總週次（1–5 年級 ／ 6 年級）</label>
-              <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-                <input id="adm-w15" type="number" min="15" max="25" value="${d.weeksG15}" aria-label="一至五年級週次" />
-                <input id="adm-w6" type="number" min="15" max="25" value="${d.weeksG6}" aria-label="六年級週次" />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="zone-select" style="margin-bottom:16px;">
-          <div class="zone-header"><span>2. 跨學期開放類別控制</span></div>
-          <div style="display:flex; flex-wrap:wrap; gap:20px; font-size:var(--text-sm); font-weight:600; color:var(--text-primary);">
-            <label style="display:inline-flex; align-items:center; gap:7px; cursor:pointer;">
-              <input type="checkbox" id="adm-open-ministry" ${d.openMinistry ? 'checked' : ''} style="width:16px; height:16px; accent-color:var(--color-primary);" />
-              <span>部定領域課程</span>
-            </label>
-            <label style="display:inline-flex; align-items:center; gap:7px; cursor:pointer;">
-              <input type="checkbox" id="adm-sped-t1" ${d.openSpedTerm1 ? 'checked' : ''} style="width:16px; height:16px; accent-color:var(--color-primary);" />
-              <span>特殊教育（上學期開放）</span>
-            </label>
-            <label style="display:inline-flex; align-items:center; gap:7px; cursor:pointer;">
-              <input type="checkbox" id="adm-sped-t2" ${d.openSpedTerm2 ? 'checked' : ''} style="width:16px; height:16px; accent-color:var(--color-primary);" />
-              <span>特殊教育（下學期開放）</span>
-            </label>
-          </div>
-        </div>
-
-        <div class="zone-pending" style="margin-bottom:16px;">
-          <div class="zone-header">
-            <span>3. 各年級校訂課程名稱與上下學期撰寫勾選</span>
-            <span>勾選後全站自動解鎖</span>
-          </div>
-          <div class="admin-course-grid">
-            ${['1', '2', '3', '4', '5', '6'].map((g) => {
-              const courses = (d.gradeCourses && d.gradeCourses[g]) || [];
-              return `
-                <div style="background:var(--bg-surface); border:1px solid var(--border-default); border-radius:var(--radius-md); padding:12px 14px;">
-                  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-                    <strong style="font-size:var(--text-sm); color:var(--text-primary);">${g} 年級校訂課程</strong>
-                    <button type="button" class="btn btn-secondary btn-sm" style="height:28px; padding:0 9px;" data-adm-add-course="${g}">${ICONS.plus} 新增課程</button>
-                  </div>
-                  <div style="display:flex; flex-direction:column; gap:8px;">
-                    ${courses.length === 0 ? `<div style="font-size:var(--text-xs); color:var(--text-muted);">尚未設定課程</div>` : courses.map((c, idx) => {
-                      const activeNow = d.semester === '上' ? c.term1 : c.term2;
-                      return `
-                        <div style="display:flex; flex-direction:column; gap:6px; padding:8px 10px; border-radius:var(--radius-sm); border:1px solid ${activeNow ? 'var(--status-ok-border)' : 'var(--border-subtle)'}; background:${activeNow ? 'var(--bg-surface)' : 'var(--bg-canvas)'};">
-                          <div style="display:flex; gap:6px; align-items:center;">
-                            <input type="text" class="input-ctrl" data-adm-cname="${g}:${idx}" value="${esc(c.name)}" placeholder="課程名稱" style="flex:1; min-width:0; height:34px; font-size:13px;" />
-                            <select class="select-ctrl" data-adm-ccat="${g}:${idx}" style="width:104px; flex-shrink:0; height:34px; padding:0 6px; font-size:12px;">
-                              <option value="general" ${c.category === 'general' ? 'selected' : ''}>一般校訂</option>
-                              <option value="ext" ${c.category === 'ext' ? 'selected' : ''}>英轉/資轉</option>
-                            </select>
-                            <button type="button" class="btn btn-ghost btn-sm" style="height:28px; padding:0 7px; flex-shrink:0; color:var(--status-danger);" data-adm-del="${g}:${idx}" title="移除課程">✕</button>
-                          </div>
-                          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; font-size:12px;">
-                            <div style="display:flex; gap:12px; flex-wrap:wrap;">
-                              <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer; color:var(--text-secondary); white-space:nowrap;">
-                                <input type="checkbox" data-adm-cterm="${g}:${idx}:term1" ${c.term1 ? 'checked' : ''} style="accent-color:var(--color-primary);" /> 上學期撰寫
-                              </label>
-                              <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer; color:var(--text-secondary); white-space:nowrap;">
-                                <input type="checkbox" data-adm-cterm="${g}:${idx}:term2" ${c.term2 ? 'checked' : ''} style="accent-color:var(--color-primary);" /> 下學期撰寫
-                              </label>
-                            </div>
-                            <span class="tag ${activeNow ? 'tag-ok' : 'tag-neutral'}">${activeNow ? '本學期開放' : '本學期鎖定'}</span>
-                          </div>
-                        </div>
-                      `;
-                    }).join('')}
-                  </div>
-                </div>
-              `;
-            }).join('')}
-          </div>
-        </div>
-
-        <div class="callout callout-ok" id="adm-live-preview">
-          <div style="font-weight:700; margin-bottom:6px;">${esc(previewTc.termFull)} 開放撰寫校訂課程即時預覽（修改後已即時同步至全站）</div>
-          <div class="grid-3" style="gap:8px; font-size:13px;">
-            ${['1', '2', '3', '4', '5', '6'].map((g) => `
-              <div><strong>${g} 年級：</strong>${previewTc.activeAllSchoolByGrade[g].length ? esc(previewTc.activeAllSchoolByGrade[g].join('、')) : '<span style="color:var(--text-muted);">無</span>'}</div>
-            `).join('')}
-          </div>
-        </div>
-      </section>
-    `;
-  }
-
-  // ==========================================================================
-  // Master Chrome Sync & Event Bindings
-  // ==========================================================================
   function syncChrome() {
     const tc = getTermContext();
     const roleCfg = ROLES[state.role] || ROLES.teacher;
@@ -2667,11 +2337,6 @@
     else if (state.view === 'weekly') root.innerHTML = renderWeeklyPanel();
     else if (state.view === 'library') root.innerHTML = renderLibrary();
     else if (state.view === 'review-checklist') root.innerHTML = renderReviewChecklist();
-    else if (state.view === 'kanban') {
-      if (!Object.keys(state.liveDomainStats).length) tryFetchLiveOverview();
-      root.innerHTML = renderKanban();
-    }
-    else if (state.view === 'admin-settings') root.innerHTML = renderAdminSettings();
     bindViewEvents(root);
   }
 
@@ -2929,37 +2594,6 @@
       if (cat) tryFetchLiveLibraryFiles(cat, state.libSubpath || '', true);
     });
 
-    // Kanban
-    root.querySelectorAll('[data-kb-filter]').forEach((b) => b.addEventListener('click', () => { state.kanbanFilter = b.dataset.kbFilter; renderWorkspace(); }));
-    root.querySelectorAll('[data-kb-move]').forEach((b) => {
-      b.addEventListener('click', () => {
-        state.kanbanStatus[b.dataset.kbMove] = b.dataset.kbTo;
-        LS.save('lp115_ws_kanban', state.kanbanStatus);
-        renderWorkspace();
-      });
-    });
-    root.querySelector('#kb-reset')?.addEventListener('click', () => {
-      state.kanbanStatus = defaultKanbanStatus();
-      LS.save('lp115_ws_kanban', state.kanbanStatus);
-      toast('已重設看板示範狀態');
-      renderWorkspace();
-    });
-    let draggedId = null;
-    root.querySelectorAll('[data-kb-card]').forEach((card) => card.addEventListener('dragstart', () => { draggedId = card.dataset.kbCard; }));
-    root.querySelectorAll('[data-kb-col]').forEach((col) => {
-      col.addEventListener('dragover', (e) => { e.preventDefault(); col.classList.add('is-over'); });
-      col.addEventListener('dragleave', () => col.classList.remove('is-over'));
-      col.addEventListener('drop', (e) => {
-        e.preventDefault(); col.classList.remove('is-over');
-        if (draggedId) {
-          state.kanbanStatus[draggedId] = col.dataset.kbCol;
-          LS.save('lp115_ws_kanban', state.kanbanStatus);
-          toast('已更新進度狀態');
-          renderWorkspace();
-        }
-      });
-    });
-
     // Review Checklist (下拉式選單 ＋ 複數初審教師防覆蓋同步 ＋ 可修正取消模式)
     root.querySelector('#rev-domain-select')?.addEventListener('change', (e) => {
       state.review.selectedDomainId = e.target.value;
@@ -3163,138 +2797,6 @@
       toast(`已匯出《${selected.code}-${selected.label} 審查檢核表》Word 檔`);
     });
 
-    // Admin Settings (即時連動儲存，確保正式繳交上傳之校訂名稱 100% 同步)
-    const refreshAdmPreviewDom = (draft) => {
-      const box = root.querySelector('#adm-live-preview');
-      if (!box) return;
-      const ptc = getTermContext(draft);
-      box.innerHTML = `
-        <div style="font-weight:700; margin-bottom:6px;">${esc(ptc.termFull)} 開放撰寫校訂課程即時預覽（修改後已即時同步至全站）</div>
-        <div class="grid-3" style="gap:8px; font-size:13px;">
-          ${['1', '2', '3', '4', '5', '6'].map((g) => `
-            <div><strong>${g} 年級：</strong>${ptc.activeAllSchoolByGrade[g].length ? esc(ptc.activeAllSchoolByGrade[g].join('、')) : '<span style="color:var(--text-muted);">無</span>'}</div>
-          `).join('')}
-        </div>
-      `;
-    };
-
-    root.querySelector('#adm-year')?.addEventListener('input', (e) => {
-      const d = ensureSettingsDraft();
-      d.academicYear = e.target.value;
-      refreshAdmPreviewDom(d);
-      queueAutoSaveSettings(d, false);
-    });
-    root.querySelectorAll('[data-adm-sem]').forEach((b) => {
-      b.addEventListener('click', () => {
-        const d = ensureSettingsDraft();
-        d.semester = b.dataset.admSem;
-        d.weeksG6 = d.semester === '上' ? 21 : 19;
-        queueAutoSaveSettings(d, true);
-      });
-    });
-    root.querySelector('#adm-w15')?.addEventListener('input', (e) => {
-      const d = ensureSettingsDraft();
-      d.weeksG15 = Number(e.target.value || 21);
-      queueAutoSaveSettings(d, false);
-    });
-    root.querySelector('#adm-w6')?.addEventListener('input', (e) => {
-      const d = ensureSettingsDraft();
-      d.weeksG6 = Number(e.target.value || 19);
-      queueAutoSaveSettings(d, false);
-    });
-    root.querySelector('#adm-open-ministry')?.addEventListener('change', (e) => {
-      const d = ensureSettingsDraft();
-      d.openMinistry = e.target.checked;
-      queueAutoSaveSettings(d, true);
-    });
-    root.querySelector('#adm-sped-t1')?.addEventListener('change', (e) => {
-      const d = ensureSettingsDraft();
-      d.openSpedTerm1 = e.target.checked;
-      queueAutoSaveSettings(d, true);
-    });
-    root.querySelector('#adm-sped-t2')?.addEventListener('change', (e) => {
-      const d = ensureSettingsDraft();
-      d.openSpedTerm2 = e.target.checked;
-      queueAutoSaveSettings(d, true);
-    });
-
-    root.querySelectorAll('[data-adm-cname]').forEach((inp) => {
-      inp.addEventListener('input', (e) => {
-        const [g, idx] = inp.dataset.admCname.split(':');
-        const d = ensureSettingsDraft();
-        if (d.gradeCourses[g]?.[Number(idx)]) {
-          d.gradeCourses[g][Number(idx)].name = e.target.value;
-          refreshAdmPreviewDom(d);
-          queueAutoSaveSettings(d, false);
-        }
-      });
-    });
-    root.querySelectorAll('[data-adm-ccat]').forEach((sel) => {
-      sel.addEventListener('change', (e) => {
-        const [g, idx] = sel.dataset.admCcat.split(':');
-        const d = ensureSettingsDraft();
-        if (d.gradeCourses[g]?.[Number(idx)]) d.gradeCourses[g][Number(idx)].category = e.target.value;
-        queueAutoSaveSettings(d, true);
-      });
-    });
-    root.querySelectorAll('[data-adm-cterm]').forEach((cb) => {
-      cb.addEventListener('change', (e) => {
-        const [g, idx, key] = cb.dataset.admCterm.split(':');
-        const d = ensureSettingsDraft();
-        if (d.gradeCourses[g]?.[Number(idx)]) d.gradeCourses[g][Number(idx)][key] = e.target.checked;
-        queueAutoSaveSettings(d, true);
-      });
-    });
-    root.querySelectorAll('[data-adm-add-course]').forEach((b) => {
-      b.addEventListener('click', () => {
-        const g = b.dataset.admAddCourse;
-        const d = ensureSettingsDraft();
-        if (!d.gradeCourses[g]) d.gradeCourses[g] = [];
-        d.gradeCourses[g].push({
-          name: '新校訂課程',
-          category: d.semester === '下' ? 'ext' : 'general',
-          term1: d.semester === '上',
-          term2: d.semester === '下'
-        });
-        queueAutoSaveSettings(d, true);
-      });
-    });
-    root.querySelectorAll('[data-adm-del]').forEach((b) => {
-      b.addEventListener('click', () => {
-        const [g, idx] = b.dataset.admDel.split(':');
-        const d = ensureSettingsDraft();
-        if (d.gradeCourses[g]) d.gradeCourses[g].splice(Number(idx), 1);
-        queueAutoSaveSettings(d, true);
-      });
-    });
-    root.querySelector('#btn-preset-term1')?.addEventListener('click', () => {
-      const d = ensureSettingsDraft();
-      d.semester = '上';
-      d.weeksG15 = 21;
-      d.weeksG6 = 21;
-      d.openMinistry = true;
-      d.openSpedTerm1 = true;
-      queueAutoSaveSettings(d, true);
-      toast('已套用並同步「上學期」預設');
-    });
-    root.querySelector('#btn-preset-term2')?.addEventListener('click', () => {
-      const d = ensureSettingsDraft();
-      d.semester = '下';
-      d.weeksG15 = 21;
-      d.weeksG6 = 19;
-      d.openMinistry = true;
-      d.openSpedTerm2 = false;
-      queueAutoSaveSettings(d, true);
-      toast('已套用並同步「下學期」預設');
-    });
-    root.querySelector('#btn-save-settings')?.addEventListener('click', () => {
-      const d = ensureSettingsDraft();
-      if (!String(d.academicYear || '').trim()) {
-        toast('請輸入學年度（例如 115 或 116）');
-        return;
-      }
-      savePlatformSettings(d);
-    });
   }
 
   function setView(viewId) {
@@ -3304,7 +2806,8 @@
   }
 
   function setRole(roleId, silent = false) {
-    const roleCfg = ROLES[roleId] || ROLES.teacher;
+    if (!Object.hasOwn(ROLES, roleId)) return;
+    const roleCfg = ROLES[roleId];
     state.role = roleId;
     LS.save('lp115_ws_role', roleId);
     state.view = roleCfg.defaultView || 'wizard';
@@ -3321,7 +2824,7 @@
   }
 
   function selectOpenEntryRole() {
-    const nextRole = window.getEntrySchedule?.()?.openRoles[0];
+    const nextRole = window.getEntrySchedule?.()?.openRoles.find((role) => Object.hasOwn(ROLES, role));
     if (nextRole && !isEntryRoleOpen(state.role)) state.role = nextRole;
   }
 
@@ -3368,7 +2871,7 @@
     const availability = document.getElementById('entry-role-availability');
     if (availability && schedule) {
       const message = schedule.openRoles.length
-        ? '目前開放：' + schedule.openRoles.map((id) => ROLES[id].label).join('、')
+        ? '目前開放：' + schedule.openRoles.map((id) => id === 'admin' ? '課研組長／行政（Google SSO）' : ROLES[id].label).join('、')
         : '目前沒有開放的工作身分，請查看工作期程。';
       if (availability.textContent !== message) availability.textContent = message;
     }
@@ -3396,7 +2899,7 @@
 
   function enterWorkspace(roleId) {
     const chosenRole = roleId || state.role || 'teacher';
-    if (!isEntryRoleOpen(chosenRole)) {
+    if (!Object.hasOwn(ROLES, chosenRole) || !isEntryRoleOpen(chosenRole)) {
       syncEntryPortalUI();
       toast('此工作身分目前未開放');
       return;
@@ -3435,6 +2938,11 @@
     btn.addEventListener('click', () => {
       const picked = btn.dataset.entryRole;
       if (!isEntryRoleOpen(picked)) return;
+      if (picked === 'admin') {
+        window.location.assign(ADMIN_WORKSPACE_URL);
+        return;
+      }
+      if (!Object.hasOwn(ROLES, picked)) return;
       state.role = picked;
       LS.save('lp115_ws_role', picked);
       syncEntryPortalUI();
