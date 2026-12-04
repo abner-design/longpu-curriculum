@@ -2820,6 +2820,7 @@
   }
 
   function isEntryRoleOpen(roleId) {
+    if (roleId === 'admin') return true;
     return window.getEntrySchedule?.()?.openRoles.includes(roleId) ?? true;
   }
 
@@ -2864,15 +2865,15 @@
         btn.querySelector('.role-scope-hint')?.append(hint);
       }
       const dates = schedule.rows.filter((row) => row.roles.includes(roleId)).map((row) => row.dates).join('、');
-      hint.textContent = (open ? '開放中' : '未開放') + '｜' + dates;
+      hint.textContent = roleId === 'admin' ? '常時開放｜需管理員 SSO' : (open ? '開放中' : '未開放') + '｜' + dates;
     });
     const entryButton = document.getElementById('btn-enter-workspace');
     if (entryButton) entryButton.disabled = !isEntryRoleOpen(state.role);
     const availability = document.getElementById('entry-role-availability');
     if (availability && schedule) {
-      const message = schedule.openRoles.length
-        ? '目前開放：' + schedule.openRoles.map((id) => id === 'admin' ? '課研組長／行政（Google SSO）' : ROLES[id].label).join('、')
-        : '目前沒有開放的工作身分，請查看工作期程。';
+      const openLabels = schedule.openRoles.map((id) => ROLES[id].label);
+      openLabels.push('課研組長／行政（Google SSO）');
+      const message = '目前開放：' + openLabels.join('、');
       if (availability.textContent !== message) availability.textContent = message;
     }
   }
