@@ -701,6 +701,7 @@
   }
 
   async function patchReviewDomain(domainId, opPayload) {
+    if (state.role === 'reviewer') return null;
     const who = (state.teacherName || '').trim();
     const cur = normalizeClientReviewRec(state.review.records[domainId]);
     const nowIso = new Date().toISOString();
@@ -2049,7 +2050,8 @@
     const rec = normalizeClientReviewRec(state.review.records[selected.id]);
 
     const isInitialRole = state.role === 'domain' || state.role === 'admin';
-    const isFinalRole = state.role === 'reviewer' || state.role === 'admin';
+    const isReadOnly = state.role === 'reviewer';
+    const isFinalRole = state.role === 'admin';
     const initDone = items.filter((it) => rec.initialChecks?.[it.id]).length;
     const finalDone = items.filter((it) => rec.finalChecks?.[it.id]).length;
     const cnGrade = { '1': '一', '2': '二', '3': '三', '4': '四', '5': '五', '6': '六' };
@@ -2058,7 +2060,7 @@
     const finalNamesList = rec.finalReviewers || [];
     const initNamesText = initNamesList.length ? initNamesList.join('、') : '尚未填寫';
     const finalNamesText = finalNamesList.length ? finalNamesList.join('、') : '尚未簽認';
-    const activeConflict = state.review.conflict && state.review.conflict.domainId === selected.id
+    const activeConflict = !isReadOnly && state.review.conflict && state.review.conflict.domainId === selected.id
       ? state.review.conflict
       : null;
 
@@ -2082,11 +2084,11 @@
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; padding:10px 14px; margin-bottom:16px; border-radius:var(--radius-md); background:var(--bg-subtle); border:1px solid var(--border-default);">
           <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:var(--text-xs);">
             <span class="tag ${state.weekly.serverConnected ? 'tag-ok' : 'tag-neutral'}">${state.weekly.serverConnected ? '多人初審同步・防覆蓋保護中' : '本機暫存模式'}</span>
-            <span style="color:var(--text-secondary);">目前填寫人員：<strong style="color:var(--text-primary);">${esc((state.teacherName || '').trim() || '未填姓名')}</strong>（已填選項與姓名皆可隨時修正或取消）</span>
+            ${isReadOnly ? `<span class="tag tag-neutral">唯讀檢視</span>` : `<span style="color:var(--text-secondary);">目前填寫人員：<strong style="color:var(--text-primary);">${esc((state.teacherName || '').trim() || '未填姓名')}</strong>（已填選項與姓名皆可隨時修正或取消）</span>`}
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <button type="button" class="btn btn-secondary btn-sm" id="btn-rev-sync">${ICONS.refresh} 同步最新紀錄</button>
-            ${hasAnyDomainData ? `
+            ${!isReadOnly && hasAnyDomainData ? `
               <button type="button" class="btn btn-danger-outline btn-sm" id="btn-rev-reset-domain">清空本領域紀錄</button>
             ` : ''}
           </div>
@@ -2129,7 +2131,7 @@
 
             <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;" id="rev-init-teachers-badge">
               <span style="font-size:12.5px; font-weight:700; color:var(--text-secondary);">初審教師：</span>
-              ${state.review.editingNamesStage === 'init' ? `
+              ${isInitialRole && state.review.editingNamesStage === 'init' ? `
                 <input type="text" class="input-ctrl" id="rev-names-input" value="${esc(initNamesList.join('、'))}" placeholder="多位請以頓號分隔，留空即清空" style="width:220px; height:30px; font-size:12.5px;" />
                 <button type="button" class="btn btn-primary btn-sm" style="height:28px; padding:0 10px;" id="btn-rev-save-names" data-stage="init">儲存</button>
                 <button type="button" class="btn btn-ghost btn-sm" style="height:28px; padding:0 8px;" id="btn-rev-cancel-names">取消</button>
@@ -2143,9 +2145,9 @@
                 ${isInitialRole ? `<button type="button" class="btn btn-ghost btn-sm" style="height:26px; padding:0 8px; font-size:12px;" data-rev-edit-names="init">修正名單</button>` : ''}
               `}
 
-              ${(finalNamesList.length > 0 || state.review.editingNamesStage === 'final' || isFinalRole) ? `
+              ${(finalNamesList.length > 0 || isReadOnly || isFinalRole) ? `
                 <span style="margin-left:8px; font-size:12.5px; font-weight:700; color:var(--text-secondary);">複審委員：</span>
-                ${state.review.editingNamesStage === 'final' ? `
+                ${isFinalRole && state.review.editingNamesStage === 'final' ? `
                   <input type="text" class="input-ctrl" id="rev-names-input" value="${esc(finalNamesList.join('、'))}" placeholder="多位請以頓號分隔，留空即清空" style="width:220px; height:30px; font-size:12.5px;" />
                   <button type="button" class="btn btn-primary btn-sm" style="height:28px; padding:0 10px;" id="btn-rev-save-names" data-stage="final">儲存</button>
                   <button type="button" class="btn btn-ghost btn-sm" style="height:28px; padding:0 8px;" id="btn-rev-cancel-names">取消</button>
@@ -2179,6 +2181,10 @@
             </button>
           </div>
         </div>
+
+        ${state.role === 'domain' ? `
+          <p class="callout" style="margin:0 0 16px;">領域初審教師填完審查表後，請先點「匯出填妥表 4」下載表件，再上傳至<a href="${DRIVE.checklists}" target="_blank" rel="noopener">雲端表四資料夾</a>內的「已檢閱完成(請放入此)」。</p>
+        ` : ''}
 
         ${(state.role === 'reviewer' || state.role === 'admin') ? `
           <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px;">
@@ -2242,11 +2248,11 @@
                     <td>
                       <div style="display:flex; align-items:center; gap:6px; flex-wrap:nowrap;">
                         <div class="seg-group" style="background:#FFFFFF;">
-                          <button type="button" class="seg-btn ${status === 'excellent' ? 'active-ok' : ''}" data-rev-gstatus="${g}:excellent" title="再次點擊可取消選取">評選優良</button>
-                          <button type="button" class="seg-btn ${status === 'pass' ? 'active' : ''}" data-rev-gstatus="${g}:pass" title="再次點擊可取消選取">審查通過</button>
-                          <button type="button" class="seg-btn ${status === 'revise' ? 'active-danger' : ''}" data-rev-gstatus="${g}:revise" title="再次點擊可取消選取">待修正</button>
+                          <button type="button" class="seg-btn ${status === 'excellent' ? 'active-ok' : ''}" data-rev-gstatus="${g}:excellent" ${isReadOnly ? "disabled" : ""} title="再次點擊可取消選取">評選優良</button>
+                          <button type="button" class="seg-btn ${status === 'pass' ? 'active' : ''}" data-rev-gstatus="${g}:pass" ${isReadOnly ? "disabled" : ""} title="再次點擊可取消選取">審查通過</button>
+                          <button type="button" class="seg-btn ${status === 'revise' ? 'active-danger' : ''}" data-rev-gstatus="${g}:revise" ${isReadOnly ? "disabled" : ""} title="再次點擊可取消選取">待修正</button>
                         </div>
-                        ${(status || gr.comment) ? `
+                        ${!isReadOnly && (status || gr.comment) ? `
                           <button type="button" class="btn btn-ghost btn-sm" style="height:28px; padding:0 7px; font-size:12px; color:var(--text-muted);" data-rev-clear-grade="${g}" title="取消此年級審查結果與意見">取消</button>
                         ` : ''}
                       </div>
@@ -2257,6 +2263,7 @@
                         style="height:36px;"
                         type="text"
                         data-rev-gcomment="${g}"
+                        ${isReadOnly ? "readonly" : ""}
                         value="${esc(gr.comment || '')}"
                         placeholder="選填審查建議（自動存檔）"
                       />
