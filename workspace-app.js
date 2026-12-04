@@ -4,7 +4,7 @@
  * 1. 單一靜謐主入口（姓名記憶連動 ＋ 5 種身分專屬路由）
  * 2. 撰寫步驟精靈（範本下載 → 配色與紅線 → 12 項自檢 → 檔名產生與領域上傳）
  * 3. AI 檢核助理員（.docx 記憶體解析／後端雙引擎檢核）
- * 4. 法定議題與校本週次（115下校本架構表 6 層多人防覆蓋存檔 ＋ 法定議題填報 ＋ 115上實績對照與 Word 匯出）
+ * 4. 法定議題與校本週次（115下校本架構表唯讀與雲端共編入口 ＋ 法定議題填報 ＋ 115上實績對照與 Word 匯出）
  * 5. 歷年與廠商資料庫（0ms 預載目錄瞬開 ＋ 即時雲端掃描）
  * 6. 領域初審 ＆ 課發會審查檢核表（依領域對應表 4 表件 ＋ Word 匯出）
  * 7. 全校進度看板 ＆ 學年度永續設定（課研組長專屬）
@@ -359,10 +359,6 @@
       mode: 'framework',
       fwGradeFilter: 'all',
       fwCells: LS.load('lp115_ws_fw_cells', {}),
-      fwEditorName: initialTeacherName,
-      fwConflict: null,
-      fwShowHistory: false,
-      fwHistory: [],
       fwLastSyncAt: '',
       grade: '5',
       domain: '國語文領域',
@@ -852,126 +848,6 @@
       const mi = String(d.getMinutes()).padStart(2, '0');
       return `${mm}/${dd} ${hh}:${mi}`;
     } catch { return ''; }
-  }
-
-  function getFwCellLabel(cellKey) {
-    const [g, cKey] = String(cellKey || '').split('_');
-    const comp = (window.Framework115_2?.COMPETENCIES || []).find((c) => c.key === cKey);
-    return `${g || '?'}年級・${comp ? comp.ability : cKey}`;
-  }
-
-  async function syncFrameworkFromServer(silent = true) {
-    if (window.location.protocol === 'file:') return;
-    try {
-      const res = await fetch('/api/school-framework');
-      if (!res.ok) return;
-      const fw = await res.json();
-      const serverCells = fw.cells || {};
-      state.weekly.serverConnected = true;
-      state.weekly.fwLastSyncAt = fw.serverTime || new Date().toISOString();
-
-      const activeKey = document.activeElement?.dataset?.fwCell || '';
-      let changed = false;
-      Object.keys(serverCells).forEach((k) => {
-        if (k === activeKey) return;
-        const prev = state.weekly.fwCells[k];
-        const next = serverCells[k];
-        if (!prev || prev.value !== next.value || prev.version !== next.version) {
-          state.weekly.fwCells[k] = next;
-          changed = true;
-        }
-      });
-      if (changed) {
-        LS.save('lp115_ws_fw_cells', state.weekly.fwCells);
-        if (state.view === 'weekly' && state.weekly.mode === 'framework' && !activeKey) {
-          renderWorkspace();
-        }
-      }
-      if (!silent) toast('已同步全校最新填報內容');
-    } catch {}
-  }
-
-  async function fetchFwHistory() {
-    if (window.location.protocol === 'file:') return;
-    try {
-      const res = await fetch('/api/school-framework/history?limit=40');
-      if (!res.ok) return;
-      const d = await res.json();
-      state.weekly.fwHistory = d.items || [];
-      if (state.view === 'weekly' && state.weekly.mode === 'framework') renderWorkspace();
-    } catch {}
-  }
-
-  async function saveFwCell(cellKey, val, opts = {}) {
-    const wk = state.weekly;
-    const fw = window.Framework115_2;
-    const [gNum, cKey] = cellKey.split('_');
-    const rowDef = fw.ROWS.find((r) => r.gradeNum === gNum);
-    const defaultVal = rowDef?.cols?.[cKey]?.defaultTime ?? '';
-    const existing = wk.fwCells[cellKey];
-    const prevVal = existing?.value ?? defaultVal;
-    const expectedVersion = typeof existing?.version === 'number' ? existing.version : 0;
-
-    if (!opts.skipBlankConfirm && fw.isCellFilled(prevVal) && !val) {
-      if (!window.confirm(`「${getFwCellLabel(cellKey)}」原本已有填報內容：\n「${prevVal}」\n\n確定要清空此格嗎？（點取消可保留原內容）`)) {
-        renderWorkspace();
-        return;
-      }
-    }
-
-    const updatedBy = (wk.fwEditorName || '').trim() || ROLES[state.role]?.label || '編寫教師';
-
-    if (window.location.protocol !== 'file:') {
-      try {
-        const res = await fetch('/api/school-framework', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            cellKey,
-            value: val,
-            expectedVersion,
-            updatedBy,
-            force: Boolean(opts.force),
-            merged: Boolean(opts.merged)
-          })
-        });
-        const data = await res.json();
-
-        if (res.status === 409 && data.conflict) {
-          wk.fwConflict = {
-            cellKey,
-            cellLabel: getFwCellLabel(cellKey),
-            myValue: val,
-            latestCell: data.latestCell
-          };
-          toast('偵測到同時編輯衝突，已啟動保護並暫停覆寫');
-          renderWorkspace();
-          return;
-        }
-
-        if (res.ok && data.cells) {
-          wk.fwCells = { ...wk.fwCells, ...data.cells };
-          wk.fwConflict = null;
-          wk.fwLastSyncAt = new Date().toISOString();
-          wk.serverConnected = true;
-          LS.save('lp115_ws_fw_cells', wk.fwCells);
-          toast(opts.merged ? '已合併雙方內容並安全存檔' : '已自動存檔並建立版本備份');
-          if (wk.fwShowHistory) fetchFwHistory();
-          renderWorkspace();
-          return;
-        }
-      } catch {}
-    }
-
-    wk.fwCells[cellKey] = {
-      value: val,
-      version: expectedVersion + 1,
-      updatedBy,
-      updatedAt: new Date().toISOString()
-    };
-    LS.save('lp115_ws_fw_cells', wk.fwCells);
-    toast('已暫存於本機瀏覽器');
-    renderWorkspace();
   }
 
   async function tryFetchWeeklyPlans() {
@@ -1673,19 +1549,6 @@
       wk.mode = 'framework';
     }
 
-    let fwTotal = 0;
-    let fwFilled = 0;
-    fw.ROWS.forEach((r) => {
-      fw.COMPETENCIES.forEach((c) => {
-        const cellDef = r.cols[c.key];
-        if (cellDef.readonly) return;
-        fwTotal++;
-        const key = `${r.gradeNum}_${c.key}`;
-        const val = wk.fwCells[key]?.value ?? cellDef.defaultTime;
-        if (fw.isCellFilled(val)) fwFilled++;
-      });
-    });
-
     const filteredFwRows = wk.fwGradeFilter === 'all'
       ? fw.ROWS
       : fw.ROWS.filter((r) => r.gradeNum === wk.fwGradeFilter);
@@ -1711,7 +1574,7 @@
         <div class="seg-group-scroll">
           <div class="seg-group">
             <button type="button" class="seg-btn ${mode === 'framework' ? 'active' : ''}" data-wk-mode="framework">
-              115下校本架構表（${fwFilled}/${fwTotal}）
+              115下校本架構表
             </button>
             <button type="button" class="seg-btn ${mode === 'statutory' ? 'active' : ''}" data-wk-mode="statutory">
               法定議題週次填報
@@ -1725,11 +1588,7 @@
         </div>
 
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          ${mode === 'framework' ? `
-            <button type="button" class="btn btn-primary btn-sm" id="btn-export-fw">
-              ${ICONS.download} 匯出 115下校本架構表 (.doc)
-            </button>
-          ` : mode === 'chair' ? `
+          ${mode === 'framework' ? '' : mode === 'chair' ? `
             <button type="button" class="btn btn-primary btn-sm" id="btn-export-stat-all">
               ${ICONS.download} 匯出全校表 5 (.doc)
             </button>
@@ -1743,77 +1602,7 @@
 
       ${mode === 'framework' ? `
         <section class="panel">
-          <!-- 多人防覆蓋存檔安全狀態列 -->
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; padding:10px 14px; margin-bottom:16px; border-radius:var(--radius-md); background:var(--bg-subtle); border:1px solid var(--border-default);">
-            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:var(--text-xs);">
-              <span class="tag ${wk.serverConnected ? 'tag-ok' : 'tag-neutral'}">${wk.serverConnected ? '多人防覆蓋同步中' : '本機離線暫存'}</span>
-              <span class="tag tag-warn">暖米底：待填寫</span>
-              <span class="tag tag-ok">白底綠線：已存檔</span>
-            </div>
-            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-              <input
-                id="fw-editor-name"
-                class="input-ctrl ${state.teacherName.trim() ? 'is-filled-ok' : 'is-empty-warn'}"
-                type="text"
-                value="${esc(state.teacherName)}"
-                placeholder="填寫人姓名"
-                style="width:136px; height:32px; font-size:12.5px;"
-              />
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-fw-sync">${ICONS.refresh} 同步最新</button>
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-fw-history">${ICONS.history} ${wk.fwShowHistory ? '收合歷史' : '歷史與還原'}</button>
-            </div>
-          </div>
-
-          ${wk.fwConflict ? `
-            <div class="callout callout-err" style="margin-bottom:16px; border-left:4px solid var(--status-danger);">
-              <div style="font-weight:700; margin-bottom:8px;">衝突攔截保護：【${esc(wk.fwConflict.cellLabel)}】剛由其他教師更新，系統已暫停覆寫</div>
-              <div class="grid-2" style="margin-bottom:12px;">
-                <div style="background:#FFFFFF; border:1px solid var(--border-default); border-radius:var(--radius-sm); padding:10px 12px; color:var(--text-primary);">
-                  <div style="font-size:11.5px; font-weight:700; color:var(--status-ok); margin-bottom:4px;">伺服器已存版本（${esc(wk.fwConflict.latestCell.updatedBy || '教師')}・${formatShortTime(wk.fwConflict.latestCell.updatedAt)}）</div>
-                  <div style="white-space:pre-wrap; font-size:13px;">${esc(wk.fwConflict.latestCell.value || '（空白）')}</div>
-                </div>
-                <div style="background:#FFFFFF; border:1px solid var(--border-default); border-radius:var(--radius-sm); padding:10px 12px; color:var(--text-primary);">
-                  <div style="font-size:11.5px; font-weight:700; color:var(--color-primary); margin-bottom:4px;">您剛輸入的內容</div>
-                  <div style="white-space:pre-wrap; font-size:13px;">${esc(wk.fwConflict.myValue || '（空白）')}</div>
-                </div>
-              </div>
-              <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                <button type="button" class="btn btn-primary btn-sm" id="btn-fw-conflict-merge">合併保留雙方內容</button>
-                <button type="button" class="btn btn-secondary btn-sm" id="btn-fw-conflict-keep-theirs">採用伺服器版本</button>
-                <button type="button" class="btn btn-danger-outline btn-sm" id="btn-fw-conflict-force">強制覆寫</button>
-              </div>
-            </div>
-          ` : ''}
-
-          ${wk.fwShowHistory ? `
-            <div style="border:1px solid var(--border-default); border-radius:var(--radius-md); padding:14px; margin-bottom:16px; background:var(--bg-canvas);">
-              <div style="font-weight:700; font-size:var(--text-sm); margin-bottom:8px;">異動歷史紀錄（最近 ${wk.fwHistory.length} 筆）</div>
-              ${wk.fwHistory.length === 0 ? `
-                <div style="font-size:var(--text-xs); color:var(--text-muted); padding:6px 0;">目前尚無異動紀錄。</div>
-              ` : `
-                <div style="max-height:220px; overflow-y:auto; display:flex; flex-direction:column; gap:6px;">
-                  ${wk.fwHistory.map((h, idx) => `
-                    <div style="background:#FFFFFF; border:1px solid var(--border-default); border-radius:var(--radius-sm); padding:8px 12px; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; font-size:12px;">
-                      <div>
-                        <span class="tag ${h.action === 'restore' ? 'tag-warn' : h.action === 'merge' ? 'tag-ok' : 'tag-primary'}">${h.action === 'restore' ? '還原' : h.action === 'merge' ? '合併' : '編輯'}</span>
-                        <strong style="margin-left:4px;">${esc(getFwCellLabel(h.cellKey))}</strong>
-                        <span style="color:var(--text-muted);">｜${esc(h.updatedBy || '教師')}｜${formatShortTime(h.timestamp)}</span>
-                        <div style="margin-top:3px; color:var(--text-secondary);">
-                          <span style="text-decoration:line-through; color:var(--text-muted);">${esc(h.oldValue || '（空）')}</span>
-                          <span style="margin:0 4px;">→</span>
-                          <strong style="color:var(--text-primary);">${esc(h.newValue || '（空）')}</strong>
-                        </div>
-                      </div>
-                      <div style="display:flex; gap:6px;">
-                        ${h.oldValue ? `<button type="button" class="btn btn-secondary btn-sm" data-fw-restore-idx="${idx}" data-fw-restore-mode="old">還原前版</button>` : ''}
-                        <button type="button" class="btn btn-secondary btn-sm" data-fw-restore-idx="${idx}" data-fw-restore-mode="new">套用此版</button>
-                      </div>
-                    </div>
-                  `).join('')}
-                </div>
-              `}
-            </div>
-          ` : ''}
+          <p style="margin:0 0 14px; color:var(--text-secondary);">本表僅供檢視，請編寫教師前往「雲端入口」進行共編及查看最新內容。</p>
 
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
             <div class="chip-row">
@@ -1822,7 +1611,7 @@
                 <button type="button" class="chip-select ${wk.fwGradeFilter === g ? 'active' : ''}" data-fw-grade="${g}">${g} 年級</button>
               `).join('')}
             </div>
-            <a class="btn btn-secondary btn-sm" href="${DRIVE.schoolFramework}" target="_blank" rel="noopener">雲端原檔 ${ICONS.ext}</a>
+            <a class="btn btn-primary btn-sm" href="${DRIVE.schoolFramework}" target="_blank" rel="noopener">雲端入口 ${ICONS.ext}</a>
           </div>
 
           <div class="fw-wrap">
@@ -1858,17 +1647,10 @@
                     ${fw.COMPETENCIES.map((c) => {
                       const key = `${r.gradeNum}_${c.key}`;
                       const cellDef = r.cols[c.key];
-                      const saved = wk.fwCells[key];
-                      const val = saved?.value ?? cellDef.defaultTime;
-                      const filled = fw.isCellFilled(val);
-                      const stamp = saved?.updatedAt ? `${saved.updatedBy || '已存'}・${formatShortTime(saved.updatedAt)}` : '';
+                      const val = wk.fwCells[key]?.value ?? cellDef.defaultTime;
                       return `
                         <td class="fw-topic">${esc(cellDef.topic)}</td>
-                        <td>
-                          ${cellDef.readonly
-                            ? `<div style="text-align:center; color:var(--text-muted);">—</div>`
-                            : `<textarea class="fw-input ${filled ? 'is-filled' : 'is-pending'}" data-fw-cell="${key}" placeholder="例：第4-5週">${esc(val)}</textarea>${stamp ? `<div style="font-size:10.5px; color:var(--text-muted); margin-top:3px; line-height:1.25;">${esc(stamp)}</div>` : ''}`}
-                        </td>
+                        <td style="text-align:center; white-space:pre-wrap;">${cellDef.readonly || !String(val ?? '').trim() ? '—' : esc(val)}</td>
                       `;
                     }).join('')}
                   </tr>
@@ -3013,81 +2795,6 @@
     root.querySelectorAll('[data-fw-grade]').forEach((b) => {
       b.addEventListener('click', () => { state.weekly.fwGradeFilter = b.dataset.fwGrade; renderWorkspace(); });
     });
-    root.querySelector('#fw-editor-name')?.addEventListener('input', (e) => {
-      setTeacherName(e.target.value, 'fw-editor-name');
-    });
-    root.querySelector('#btn-fw-sync')?.addEventListener('click', () => {
-      syncFrameworkFromServer(false);
-    });
-    root.querySelector('#btn-fw-history')?.addEventListener('click', () => {
-      state.weekly.fwShowHistory = !state.weekly.fwShowHistory;
-      renderWorkspace();
-      if (state.weekly.fwShowHistory) fetchFwHistory();
-    });
-    root.querySelector('#btn-fw-conflict-merge')?.addEventListener('click', () => {
-      const cf = state.weekly.fwConflict;
-      if (!cf) return;
-      const a = String(cf.latestCell.value || '').trim();
-      const b = String(cf.myValue || '').trim();
-      const mergedVal = a && b && a !== b ? `${a}\n${b}` : (b || a);
-      saveFwCell(cf.cellKey, mergedVal, { force: true, merged: true, skipBlankConfirm: true });
-    });
-    root.querySelector('#btn-fw-conflict-keep-theirs')?.addEventListener('click', () => {
-      const cf = state.weekly.fwConflict;
-      if (!cf) return;
-      state.weekly.fwCells[cf.cellKey] = cf.latestCell;
-      state.weekly.fwConflict = null;
-      LS.save('lp115_ws_fw_cells', state.weekly.fwCells);
-      toast('已採用伺服器最新版本');
-      renderWorkspace();
-    });
-    root.querySelector('#btn-fw-conflict-force')?.addEventListener('click', () => {
-      const cf = state.weekly.fwConflict;
-      if (!cf) return;
-      saveFwCell(cf.cellKey, cf.myValue, { force: true, skipBlankConfirm: true });
-    });
-    root.querySelectorAll('[data-fw-restore-idx]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        const idx = Number(btn.dataset.fwRestoreIdx);
-        const mode = btn.dataset.fwRestoreMode;
-        const h = state.weekly.fwHistory[idx];
-        if (!h) return;
-        const targetVal = mode === 'old' ? h.oldValue : h.newValue;
-        const label = getFwCellLabel(h.cellKey);
-        if (!window.confirm(`確定要將【${label}】還原為：\n「${targetVal || '（空白）'}」嗎？`)) return;
-        const updatedBy = (state.weekly.fwEditorName || '').trim() || ROLES[state.role]?.label || '管理員還原';
-        try {
-          const res = await fetch('/api/school-framework/restore', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ cellKey: h.cellKey, value: targetVal, updatedBy })
-          });
-          const data = await res.json();
-          if (res.ok && data.cells) {
-            state.weekly.fwCells = { ...state.weekly.fwCells, ...data.cells };
-            LS.save('lp115_ws_fw_cells', state.weekly.fwCells);
-            toast(`已成功還原【${label}】`);
-            fetchFwHistory();
-            renderWorkspace();
-          }
-        } catch {
-          toast('還原失敗，請確認伺服器連線狀態');
-        }
-      });
-    });
-
-    root.querySelectorAll('[data-fw-cell]').forEach((ta) => {
-      ta.addEventListener('change', () => {
-        const key = ta.dataset.fwCell;
-        const val = ta.value.trim();
-        saveFwCell(key, val);
-      });
-    });
-
-    root.querySelector('#btn-export-fw')?.addEventListener('click', () => {
-      window.Framework115_2.exportFrameworkWord(state.weekly.fwCells);
-      toast('已匯出《115下_龍埔國小校本課程架構表》Word 檔');
-    });
     root.querySelector('#btn-export-stat-all')?.addEventListener('click', () => {
       window.Framework115_2.exportStatutoryWord(STATUTORY_ISSUES, state.weekly.items, 'all', state.weekly.stat115_1);
       toast('已匯出全校 1–6 年級《法律規定教育議題實施規劃》Word 檔');
@@ -3632,17 +3339,16 @@
   function setTeacherName(name, sourceId = '') {
     state.teacherName = name;
     state.weekly.teacherName = name;
-    state.weekly.fwEditorName = name;
     LS.save('lp115_ws_teacher_name', name);
     LS.save('lp115_ws_editor_name', name);
     const filled = Boolean(String(name || '').trim());
-    ['entry-teacher-name', 'sidebar-teacher-name', 'mobile-teacher-name', 'fw-editor-name', 'wk-teacher'].forEach((id) => {
+    ['entry-teacher-name', 'sidebar-teacher-name', 'mobile-teacher-name', 'wk-teacher'].forEach((id) => {
       const el = document.getElementById(id);
       if (!el) return;
       if (id !== sourceId && el.value !== name) el.value = name;
       if (id === 'sidebar-teacher-name') {
         el.classList.toggle('has-value', filled);
-      } else if (id === 'wk-teacher' || id === 'fw-editor-name') {
+      } else if (id === 'wk-teacher') {
         el.classList.toggle('is-filled-ok', filled);
         el.classList.toggle('is-empty-warn', !filled);
       }
@@ -3711,9 +3417,7 @@
   tryFetchWeeklyPlans();
   setInterval(() => {
     if (!document.body.classList.contains('is-entered')) return;
-    if (state.view === 'weekly' && state.weekly.mode === 'framework' && !state.weekly.fwConflict) {
-      syncFrameworkFromServer(true);
-    } else if (state.view === 'review-checklist' && !state.review.conflict) {
+    if (state.view === 'review-checklist' && !state.review.conflict) {
       syncReviewFromServer(true);
     }
   }, 12000);
