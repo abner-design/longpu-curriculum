@@ -1484,6 +1484,28 @@
       }
       .toast { top: 12px; max-width: calc(100vw - 24px); font-size: 12.5px; padding: 8px 14px; }
     }
+    .entry-schedule {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      z-index: 30;
+      width: min(340px, calc(100vw - 36px));
+      background: var(--bg-surface, #fff);
+      border: 1px solid var(--border-default, #d9d4cb);
+      border-radius: 12px;
+      box-shadow: 0 8px 25px rgba(24, 49, 69, .14);
+    }
+    .entry-schedule summary { cursor: pointer; padding: 12px 16px; color: #183145; }
+    .entry-schedule summary::marker { color: #28634f; }
+    .entry-schedule summary:focus-visible { outline: 2px solid #28634f; outline-offset: -3px; }
+    #entry-schedule-current { display: block; margin-top: 4px; font-weight: 700; }
+    .entry-schedule ol { margin: 0; padding: 4px 16px 13px; list-style: none; }
+    .entry-schedule li { display: flex; flex-wrap: wrap; gap: 2px 9px; padding: 5px 0; font-size: 13px; }
+    .entry-schedule li span { min-width: 106px; color: var(--text-muted, #555); }
+    .entry-schedule li[aria-current="step"] { font-weight: 700; color: #28634f; }
+    @media (max-width: 900px), (max-height: 670px) {
+      .entry-schedule { position: static; width: 100%; box-shadow: none; margin-bottom: 14px; }
+    }
   </style>
 </head>
 <body>
@@ -1514,6 +1536,10 @@
       </section>
 
       <section class="entry-form-col">
+        <details class="entry-schedule">
+          <summary>課程計畫工作期程 <strong id="entry-schedule-current"></strong></summary>
+          <ol id="entry-schedule-list"></ol>
+        </details>
         <!-- 步驟 1：填入教師姓名 -->
         <div class="zone-pending" id="entry-name-zone">
           <div class="zone-header">
@@ -1741,6 +1767,36 @@
   <script src="framework-115-2.js"></script>
   <script src="library-catalog.js"></script>
   <script src="review-checklists-data.js"></script>
+  <script>
+    (() => {
+      const rows = [
+        { start: '2026-11-25', end: '2026-12-22', dates: '11/25–12/22', title: '撰寫與線上填報', current: '至 12/22｜撰寫階段' },
+        { start: '2026-12-23', end: '2026-12-25', dates: '12/23–12/25', title: '領域初審與學年彙整' },
+        { start: '2026-12-26', end: '2026-12-28', dates: '12/28 前', title: '需修正者重傳修正版' },
+        { start: '2026-12-30', end: '2026-12-30', dates: '12/30', title: '課發會審查' },
+        { start: '2026-12-31', end: '2027-01-15', dates: '12/31–1/15', title: '定稿與局端備查（規劃）' }
+      ];
+      const dateParts = new Intl.DateTimeFormat('en', {
+        timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit'
+      }).formatToParts(new Date());
+      const date = Object.fromEntries(dateParts.map(({ type, value }) => [type, value]));
+      const today = [date.year, date.month, date.day].join('-');
+      const active = rows.find(({ start, end }) => start <= today && today <= end);
+      const next = rows.find(({ start }) => today < start);
+      document.getElementById('entry-schedule-current').textContent = active
+        ? (active.current || [active.dates, active.title].join('｜'))
+        : next ? '下一階段｜' + next.dates + ' ' + next.title : '本期排定期程已結束';
+      const list = document.getElementById('entry-schedule-list');
+      for (const row of rows) {
+        const item = document.createElement('li');
+        const dates = document.createElement('span');
+        dates.textContent = row.dates;
+        item.append(dates, row.title);
+        if (row === active) item.setAttribute('aria-current', 'step');
+        list.append(item);
+      }
+    })();
+  </script>
   <script src="workspace-app.js"></script>
 </body>
 </html>
