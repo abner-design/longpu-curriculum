@@ -3316,6 +3316,15 @@
     renderWorkspace();
   }
 
+  function isEntryRoleOpen(roleId) {
+    return window.getEntrySchedule?.()?.openRoles.includes(roleId) ?? true;
+  }
+
+  function selectOpenEntryRole() {
+    const nextRole = window.getEntrySchedule?.()?.openRoles[0];
+    if (nextRole && !isEntryRoleOpen(state.role)) state.role = nextRole;
+  }
+
   function syncEntryPortalUI() {
     const tc = getTermContext();
     const subEl = document.getElementById('entry-term-subtitle');
@@ -3338,9 +3347,31 @@
     if (entryTag) {
       entryTag.textContent = filled ? '已填妥・自動帶入' : '待填寫';
     }
+    const schedule = window.getEntrySchedule?.();
     document.querySelectorAll('[data-entry-role]').forEach((btn) => {
-      btn.classList.toggle('selected', btn.dataset.entryRole === state.role);
+      const roleId = btn.dataset.entryRole;
+      const open = isEntryRoleOpen(roleId);
+      btn.disabled = !open;
+      btn.classList.toggle('selected', open && roleId === state.role);
+      if (!schedule) return;
+      let hint = btn.querySelector('.role-schedule');
+      if (!hint) {
+        hint = document.createElement('span');
+        hint.className = 'role-schedule';
+        btn.querySelector('.role-scope-hint')?.append(hint);
+      }
+      const dates = schedule.rows.filter((row) => row.roles.includes(roleId)).map((row) => row.dates).join('、');
+      hint.textContent = (open ? '開放中' : '未開放') + '｜' + dates;
     });
+    const entryButton = document.getElementById('btn-enter-workspace');
+    if (entryButton) entryButton.disabled = !isEntryRoleOpen(state.role);
+    const availability = document.getElementById('entry-role-availability');
+    if (availability && schedule) {
+      const message = schedule.openRoles.length
+        ? '目前開放：' + schedule.openRoles.map((id) => ROLES[id].label).join('、')
+        : '目前沒有開放的工作身分，請查看工作期程。';
+      if (availability.textContent !== message) availability.textContent = message;
+    }
   }
 
   function setTeacherName(name, sourceId = '') {
@@ -3365,6 +3396,11 @@
 
   function enterWorkspace(roleId) {
     const chosenRole = roleId || state.role || 'teacher';
+    if (!isEntryRoleOpen(chosenRole)) {
+      syncEntryPortalUI();
+      toast('此工作身分目前未開放');
+      return;
+    }
     const name = String(state.teacherName || '').trim();
     if (!name) {
       const inp = document.getElementById('entry-teacher-name');
@@ -3380,6 +3416,7 @@
   function showEntryPortal() {
     try { sessionStorage.removeItem('lp115_ws_entered'); } catch {}
     document.body.classList.remove('is-entered');
+    selectOpenEntryRole();
     syncEntryPortalUI();
   }
 
@@ -3397,6 +3434,7 @@
   document.querySelectorAll('[data-entry-role]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const picked = btn.dataset.entryRole;
+      if (!isEntryRoleOpen(picked)) return;
       state.role = picked;
       LS.save('lp115_ws_role', picked);
       syncEntryPortalUI();
@@ -3411,18 +3449,28 @@
   setTeacherName(state.teacherName);
   let alreadyEntered = false;
   try { alreadyEntered = sessionStorage.getItem('lp115_ws_entered') === '1'; } catch {}
-  if (alreadyEntered && String(state.teacherName || '').trim()) {
+  if (alreadyEntered && String(state.teacherName || '').trim() && isEntryRoleOpen(state.role)) {
     document.body.classList.add('is-entered');
   } else {
-    document.body.classList.remove('is-entered');
-    syncEntryPortalUI();
+    showEntryPortal();
   }
 
   renderWorkspace();
   tryFetchPlatformSettings();
   tryFetchReviewChecklists();
   tryFetchWeeklyPlans();
+  function refreshEntryAvailability() {
+    if (document.body.classList.contains('is-entered')) {
+      if (!isEntryRoleOpen(state.role)) showEntryPortal();
+    } else {
+      selectOpenEntryRole();
+      syncEntryPortalUI();
+    }
+  }
+
+  document.addEventListener('visibilitychange', refreshEntryAvailability);
   setInterval(() => {
+    refreshEntryAvailability();
     if (!document.body.classList.contains('is-entered')) return;
     if (state.view === 'review-checklist' && !state.review.conflict) {
       syncReviewFromServer(true);

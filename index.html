@@ -1495,6 +1495,9 @@
       border-radius: 12px;
       box-shadow: 0 8px 25px rgba(24, 49, 69, .14);
     }
+    .role-option:disabled { cursor: not-allowed; opacity: .65; }
+    .role-schedule { display: block; margin-top: 3px; font-size: 11px; }
+    #entry-role-availability { margin: 8px 0 0; color: var(--text-secondary); font-size: 13px; }
     .entry-schedule summary { cursor: pointer; padding: 12px 16px; color: #183145; }
     .entry-schedule summary::marker { color: #28634f; }
     .entry-schedule summary:focus-visible { outline: 2px solid #28634f; outline-offset: -3px; }
@@ -1561,6 +1564,7 @@
             <span>步驟二｜選擇本次工作身分</span>
             <span>單選</span>
           </div>
+          <p id="entry-role-availability" aria-live="polite"></p>
           <div class="role-list" id="entry-role-grid">
             <button type="button" class="role-option selected" data-entry-role="teacher">
               <span class="role-option-left">
@@ -1591,7 +1595,7 @@
                 <span class="role-radio"></span>
                 <span class="role-name">課程計畫審查委員</span>
               </span>
-              <span class="role-scope-hint">課發會表 4 複審與意見</span>
+              <span class="role-scope-hint">課發會表 4 唯讀檢視</span>
             </button>
 
             <button type="button" class="role-option" data-entry-role="admin">
@@ -1770,33 +1774,43 @@
   <script>
     (() => {
       const rows = [
-        { start: '2026-11-25', end: '2026-12-22', dates: '11/25–12/22', title: '撰寫與線上填報', current: '至 12/22｜撰寫階段' },
-        { start: '2026-12-23', end: '2026-12-25', dates: '12/23–12/25', title: '領域初審與學年彙整' },
-        { start: '2026-12-26', end: '2026-12-28', dates: '12/28 前', title: '需修正者重傳修正版' },
-        { start: '2026-12-30', end: '2026-12-30', dates: '12/30', title: '課發會審查' },
-        { start: '2026-12-31', end: '2027-01-15', dates: '12/31–1/15', title: '定稿與局端備查（規劃）' }
+        { start: '2026-11-25', end: '2026-12-22', dates: '11/25–12/22', title: '撰寫與線上填報', roles: ['teacher'], current: '至 12/22｜撰寫階段' },
+        { start: '2026-12-23', end: '2026-12-25', dates: '12/23–12/25', title: '領域初審與學年彙整', roles: ['domain', 'grade'] },
+        { start: '2026-12-26', end: '2026-12-28', dates: '12/28 前', title: '需修正者重傳修正版', roles: ['teacher'] },
+        { start: '2026-12-30', end: '2026-12-30', dates: '12/30', title: '課發會審查', roles: ['reviewer'] },
+        { start: '2026-12-31', end: '2027-01-15', dates: '12/31–1/15', title: '定稿與局端備查（規劃）', roles: ['admin'] }
       ];
-      const dateParts = new Intl.DateTimeFormat('en', {
+      const dateFormatter = new Intl.DateTimeFormat('en', {
         timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit'
-      }).formatToParts(new Date());
-      const date = Object.fromEntries(dateParts.map(({ type, value }) => [type, value]));
-      const today = [date.year, date.month, date.day].join('-');
-      const active = rows.find(({ start, end }) => start <= today && today <= end);
-      const next = rows.find(({ start }) => today < start);
-      document.getElementById('entry-schedule-current').textContent = active
-        ? (active.current || [active.dates, active.title].join('｜'))
-        : next ? '下一階段｜' + next.dates + ' ' + next.title : '本期排定期程已結束';
-      const list = document.getElementById('entry-schedule-list');
-      for (const row of rows) {
-        const item = document.createElement('li');
-        const dates = document.createElement('span');
-        dates.textContent = row.dates;
-        item.append(dates, row.title);
-        if (row === active) item.setAttribute('aria-current', 'step');
-        list.append(item);
-      }
+      });
+      let cachedDay = '';
+      let schedule;
+      window.getEntrySchedule = () => {
+        const date = Object.fromEntries(dateFormatter.formatToParts(new Date()).map(({ type, value }) => [type, value]));
+        const today = [date.year, date.month, date.day].join('-');
+        if (today === cachedDay) return schedule;
+        cachedDay = today;
+        const active = rows.find(({ start, end }) => start <= today && today <= end);
+        const next = rows.find(({ start }) => today < start);
+        schedule = { rows, today, openRoles: active?.roles || [] };
+        document.getElementById('entry-schedule-current').textContent = active
+          ? (active.current || [active.dates, active.title].join('｜'))
+          : next ? '下一階段｜' + next.dates + ' ' + next.title : '本期排定期程已結束';
+        const list = document.getElementById('entry-schedule-list');
+        list.replaceChildren();
+        for (const row of rows) {
+          const item = document.createElement('li');
+          const dates = document.createElement('span');
+          dates.textContent = row.dates;
+          item.append(dates, row.title);
+          if (row === active) item.setAttribute('aria-current', 'step');
+          list.append(item);
+        }
+        return schedule;
+      };
+      window.getEntrySchedule();
     })();
   </script>
-  <script src="workspace-app.js"></script>
+  <script src="workspace-app.js?v=entry-role-schedule-1"></script>
 </body>
 </html>
