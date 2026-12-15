@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>龍埔國小 114–115 學年度課程總體架構圖（縱向連貫 × 橫向跨域）</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --ink: #0f172a;
+      --muted: #475569;
+      --border: #cbd5e1;
+      --low-carbon: #1b7a4e;
+      --low-carbon-bg: #ecfdf5;
+      --humanities: #d96b27;
+      --humanities-bg: #fff7ed;
+      --community: #1d6fa5;
+      --community-bg: #eff6ff;
+      --action: #c68b11;
+      --action-bg: #fffbeb;
+      --it-purple: #6d28d9;
+      --it-bg: #f5f3ff;
+      --radius: 12px;
+      --shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 18px;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif;
+      line-height: 1.45;
+    }
+
+    .page {
+      max-width: 1580px;
+      margin: 0 auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px 22px;
+      box-shadow: 0 6px 24px rgba(15, 23, 42, 0.08);
+    }
+
+    /* 控制列（列印時隱藏） */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+      padding: 10px 14px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+    }
+    .filter-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .filter-label {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-right: 4px;
+    }
+    .btn {
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #1e293b;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .btn:hover { background: #e2e8f0; }
+    .btn.active {
+      background: #0f172a;
+      color: #ffffff;
+      border-color: #0f172a;
+    }
+    .btn-print {
+      background: #0f766e;
+      color: #ffffff;
+      border-color: #0f766e;
+    }
+    .btn-print:hover { background: #115e59; }
+
+    /* 篩選高亮／淡化效果 */
+    .filtering .filterable {
+      opacity: 0.24;
+      filter: grayscale(40%);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    .filtering .filterable.matched {
+      opacity: 1;
+      filter: none;
+      box-shadow: 0 0 0 2.5px #0f172a, 0 6px 16px rgba(15, 23, 42, 0.12);
+    }
+
+    /* Layer 1: 標題與四大願景 */
+    .hero {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      padding: 16px 22px;
+      border-radius: 12px;
+      background: linear-gradient(95deg, #0f4c5c 0%, #1d6fa5 55%, #1b7a4e 100%);
+      color: #ffffff;
+      margin-bottom: 14px;
+    }
+    .hero h1 {
+      margin: 0 0 4px 0;
+      font-size: 23px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+    }
+    .hero p {
+      margin: 0;
+      font-size: 14px;
+      color: #e0f2fe;
+    }
+    .visions-box {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+    }
+    .visions-caption {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #fef3c7;
+    }
+    .visions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .vision-pill {
+      padding: 6px 18px;
+      border-radius: 999px;
+      font-size: 16px;
+      font-weight: 800;
+      color: #ffffff;
+      border: 2px solid rgba(255, 255, 255, 0.75);
+      cursor: pointer;
+    }
+    .v-lowcarbon { background: var(--low-carbon); }
+    .v-humanities { background: var(--humanities); }
+    .v-community { background: var(--community); }
+    .v-action { background: var(--action); }
+
+    /* Layer 2: 三大核心概念 */
+    .concepts-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .concept-card {
+      border-radius: var(--radius);
+      border: 1.5px solid var(--border);
+      overflow: hidden;
+      background: #ffffff;
+      box-shadow: var(--shadow);
+    }
+    .concept-head {
+      padding: 7px 14px;
+      color: #ffffff;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 14.5px;
+      font-weight: 800;
+    }
+    .concept-head span.sub { font-size: 12px; font-weight: 600; opacity: 0.92; }
+    .concept-body { padding: 10px 14px; font-size: 13px; }
+    .concept-theme { font-weight: 800; font-size: 14.5px; margin-bottom: 3px; }
+
+    /* Layer 3: 六大素養與能力 */
+    .competencies-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .comp-card {
+      border-radius: 10px;
+      border: 1.5px solid #cbd5e1;
+      background: #ffffff;
+      overflow: hidden;
+      text-align: center;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .comp-top {
+      padding: 5px 8px;
+      font-size: 13px;
+      font-weight: 800;
+    }
+    .comp-mid { padding: 8px 8px 4px; }
+    .comp-ability { font-size: 15.5px; font-weight: 800; color: #0f172a; }
+    .comp-desc { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+    .comp-tags {
+      padding: 4px 6px 8px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 4px;
+    }
+    .tag {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 5px;
+      border: 1px solid currentColor;
+    }
+
+    /* Layer 4: 縱向連貫 × 課程矩陣 */
+    .matrix {
+      display: grid;
+      grid-template-columns: 148px 1.45fr 1fr 1fr 1.55fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .col-hdr {
+      padding: 8px 10px;
+      border-radius: 8px;
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 800;
+      text-align: center;
+    }
+    .stage-cell {
+      border-radius: 10px;
+      padding: 12px 10px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 6px;
+      position: relative;
+      box-shadow: var(--shadow);
+    }
+    .stage-title { font-size: 18px; font-weight: 800; }
+    .stage-sub { font-size: 12.5px; font-weight: 700; }
+    .stage-badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .stage-hours { font-size: 12px; font-weight: 700; line-height: 1.4; }
+    .stage-arrow {
+      font-size: 18px;
+      font-weight: 900;
+      color: #0f766e;
+      margin-top: 2px;
+    }
+
+    .course-cell {
+      border-radius: 10px;
+      padding: 10px 12px;
+      border: 1.5px solid #cbd5e1;
+      background: #f8fafc;
+      box-shadow: var(--shadow);
+      font-size: 12.5px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .course-pill {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 6px;
+      color: #ffffff;
+      font-size: 12.5px;
+      font-weight: 800;
+      margin-bottom: 6px;
+    }
+    .course-cell ul {
+      margin: 4px 0;
+      padding-left: 16px;
+    }
+    .course-cell li { margin-bottom: 3px; }
+    .axis-note {
+      margin-top: 6px;
+      padding-top: 5px;
+      border-top: 1px dashed #cbd5e1;
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+    .subcourse-box {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      padding: 6px 9px;
+      margin-bottom: 6px;
+    }
+    .subcourse-box:last-child { margin-bottom: 0; }
+    .subcourse-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 3px;
+    }
+
+    /* Layer 5: 橫向跨域四大軸線 */
+    .axes-wrap {
+      background: #f1f5f9;
+      border: 1.5px solid #94a3b8;
+      border-radius: 12px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+    }
+    .axes-title {
+      font-size: 14px;
+      font-weight: 800;
+      margin: 0 0 8px 0;
+    }
+    .axes-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+    .axis-card {
+      border-radius: 8px;
+      padding: 8px 11px;
+      background: #ffffff;
+      border: 1.5px solid #cbd5e1;
+      font-size: 12px;
+    }
+    .axis-card strong { display: block; font-size: 13px; margin-bottom: 3px; }
+
+    /* Layer 6: 支持系統 */
+    .support-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .support-card {
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 12.5px;
+      border: 1.5px solid #cbd5e1;
+    }
+    .support-card h3 {
+      margin: 0 0 5px 0;
+      font-size: 13.5px;
+      font-weight: 800;
+    }
+    .support-card p { margin: 2px 0; }
+
+    @media (max-width: 1180px) {
+      .competencies-grid { grid-template-columns: repeat(3, 1fr); }
+      .matrix { grid-template-columns: 1fr; }
+      .axes-grid, .concepts-grid, .support-grid { grid-template-columns: 1fr; }
+    }
+
+    @media print {
+      @page { size: A3 landscape; margin: 8mm; }
+      body { background: #ffffff; padding: 0; }
+      .toolbar { display: none !important; }
+      .page { box-shadow: none; border: none; padding: 8px; max-width: 100%; }
+      .filtering .filterable { opacity: 1 !important; filter: none !important; box-shadow: var(--shadow) !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page" id="app">
+    <!-- 互動篩選列 -->
+    <div class="toolbar">
+      <div class="filter-group">
+        <span class="filter-label">篩選聚焦：</span>
+        <button class="btn active" data-filter="all">顯示全部</button>
+        <button class="btn" data-filter="v-低碳">🌱 低碳願景</button>
+        <button class="btn" data-filter="v-人文">📖 人文願景</button>
+        <button class="btn" data-filter="v-社群">🤝 社群願景</button>
+        <button class="btn" data-filter="v-行動">🚀 行動願景</button>
+        <button class="btn" data-filter="axis-1">軸一｜雙語國際</button>
+        <button class="btn" data-filter="axis-2">軸二｜讀寫數位</button>
+        <button class="btn" data-filter="axis-3">軸三｜低碳生態</button>
+        <button class="btn" data-filter="axis-4">軸四｜邏輯樂活</button>
+      </div>
+      <div class="filter-group">
+        <button class="btn btn-print" onclick="window.print()">🖨️ 列印 / 另存 A3 PDF</button>
+      </div>
+    </div>
+
+    <!-- Layer 1: 標題與四大願景 -->
+    <header class="hero">
+      <div>
+        <h1>新北市三峽區龍埔國民小學 114–115 學年度校本課程總體架構圖</h1>
+        <p>依據 114–115 部定、英轉、資轉、校訂課程計畫與校本架構｜縱向連貫（低→中→高）× 橫向跨域（四大軸線）</p>
+      </div>
+      <div class="visions-box">
+        <div class="visions-caption">學校主軸四大願景（低碳・人文・社群・行動的新校園）</div>
+        <div class="visions">
+          <span class="vision-pill v-lowcarbon" onclick="setFilter('v-低碳')">🌱 低碳</span>
+          <span class="vision-pill v-humanities" onclick="setFilter('v-人文')">📖 人文</span>
+          <span class="vision-pill v-community" onclick="setFilter('v-社群')">🤝 社群</span>
+          <span class="vision-pill v-action" onclick="setFilter('v-行動')">🚀 行動</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Layer 2: 三大核心概念 × 學校主題 × 課程目標 -->
+    <section class="concepts-grid">
+      <div class="concept-card filterable" data-tags="v-人文 v-社群 v-行動 axis-1 axis-2" style="background: var(--community-bg); border-color: #3b82f6;">
+        <div class="concept-head" style="background: var(--community);">
+          <span>核心概念一：全球素養</span>
+          <span class="sub">願景：人文・社群・行動</span>
+        </div>
+        <div class="concept-body">
+          <div class="concept-theme" style="color: #1e3a8a;">學校主題：大眼看世界（龍埔 Link）</div>
+          <div>課程目標：<strong>促進國際理解・多元學習</strong>｜外語溝通、跨國文化交流 (CCOC)、尊重異質文化。</div>
+        </div>
+      </div>
+
+      <div class="concept-card filterable" data-tags="v-低碳 v-行動 axis-3" style="background: var(--low-carbon-bg); border-color: #10b981;">
+        <div class="concept-head" style="background: var(--low-carbon);">
+          <span>核心概念二：低碳環境</span>
+          <span class="sub">願景：低碳・行動</span>
+        </div>
+        <div class="concept-body">
+          <div class="concept-theme" style="color: #064e3b;">學校主題：龍埔好環境</div>
+          <div>課程目標：<strong>探索多元環境・生活實踐</strong>｜永續校園、綠建築、節能減碳、生物多樣性。</div>
+        </div>
+      </div>
+
+      <div class="concept-card filterable" data-tags="v-人文 v-社群 v-行動 axis-2 axis-4" style="background: var(--humanities-bg); border-color: #f97316;">
+        <div class="concept-head" style="background: var(--humanities);">
+          <span>核心概念三：多元展能</span>
+          <span class="sub">願景：人文・社群・行動</span>
+        </div>
+        <div class="concept-body">
+          <div class="concept-theme" style="color: #7c2d12;">學校主題：小龍與小埔</div>
+          <div>課程目標：<strong>涵養科技藝術・身心精進</strong>｜多元智能展現、學習社群對話與自主實踐。</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Layer 3: 六大校本核心素養 × 六大核心能力 × 總綱 A1–C3 -->
+    <section class="competencies-grid">
+      <div class="comp-card filterable" data-tags="v-人文 v-社群 axis-1" style="border-color: #60a5fa;">
+        <div class="comp-top" style="background: #dbeafe; color: #1e40af;">核心素養：國際理解</div>
+        <div class="comp-mid">
+          <div class="comp-ability">核心能力：英語力</div>
+          <div class="comp-desc">雙語溝通・文化理解・國際視野</div>
+        </div>
+        <div class="comp-tags" style="color: #1d4ed8;">
+          <span class="tag">B1 符號運用溝通</span>
+          <span class="tag">C3 多元文化國際</span>
+        </div>
+      </div>
+
+      <div class="comp-card filterable" data-tags="v-人文 v-社群 axis-2" style="border-color: #60a5fa;">
+        <div class="comp-top" style="background: #dbeafe; color: #1e40af;">核心素養：多元文化</div>
+        <div class="comp-mid">
+          <div class="comp-ability">核心能力：閱讀寫作力</div>
+          <div class="comp-desc">多文本閱讀・邏輯敘事・觀點表達</div>
+        </div>
+        <div class="comp-tags" style="color: #1d4ed8;">
+          <span class="tag">B1 符號運用溝通</span>
+          <span class="tag">C3 多元文化國際</span>
+        </div>
+      </div>
+
+      <div class="comp-card filterable" data-tags="v-低碳 v-行動 axis-3" style="border-color: #34d399;">
+        <div class="comp-top" style="background: #d1fae5; color: #065f46;">核心素養：環境探索</div>
+        <div class="comp-mid">
+          <div class="comp-ability">核心能力：探索力</div>
+          <div class="comp-desc">生態走讀・家鄉踏查・問題探究</div>
+        </div>
+        <div class="comp-tags" style="color: #047857;">
+          <span class="tag">A2 系統思考解決</span>
+          <span class="tag">C1 道德實踐公民</span>
+        </div>
+      </div>
+
+      <div class="comp-card filterable" data-tags="v-低碳 v-行動 axis-3 axis-4" style="border-color: #34d399;">
+        <div class="comp-top" style="background: #d1fae5; color: #065f46;">核心素養：生活實踐</div>
+        <div class="comp-mid">
+          <div class="comp-ability">核心能力：實踐力</div>
+          <div class="comp-desc">低碳行動・服務學習・防災公民</div>
+        </div>
+        <div class="comp-tags" style="color: #047857;">
+          <span class="tag">A3 創新應變</span>
+          <span class="tag">C1 公民</span>
+          <span class="tag">C2 合作</span>
+        </div>
+      </div>
+
+      <div class="comp-card filterable" data-tags="v-人文 v-行動 axis-2 axis-4" style="border-color: #fb923c;">
+        <div class="comp-top" style="background: #ffedd5; color: #9a3412;">核心素養：藝術科技涵養</div>
+        <div class="comp-mid">
+          <div class="comp-ability">美感素養／科技素養</div>
+          <div class="comp-desc">GRS 數位應用・媒體識讀・藝術鑑賞</div>
+        </div>
+        <div class="comp-tags" style="color: #c2410c;">
+          <span class="tag">B2 科技媒體素養</span>
+          <span class="tag">B3 藝術美感素養</span>
+        </div>
+      </div>
+
+      <div class="comp-card filterable" data-tags="v-社群 v-行動 axis-4" style="border-color: #fb923c;">
+        <div class="comp-top" style="background: #ffedd5; color: #9a3412;">核心素養：身心精進</div>
+        <div class="comp-mid">
+          <div class="comp-ability">核心能力：健康樂活</div>
+          <div class="comp-desc">體能樂活・自主學習・適性成長</div>
+        </div>
+        <div class="comp-tags" style="color: #c2410c;">
+          <span class="tag">A1 身心自我精進</span>
+          <span class="tag">C2 人際團隊合作</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Layer 4: 縱向連貫 × 四類課程矩陣 -->
+    <section class="matrix">
+      <div class="col-hdr" style="background: #0f172a;">縱向連貫年段</div>
+      <div class="col-hdr" style="background: #334155;">部定課程（領域學習＋校本融入）</div>
+      <div class="col-hdr" style="background: var(--community);">英轉課程（彈性統整）</div>
+      <div class="col-hdr" style="background: var(--it-purple);">資轉課程（彈性統整）</div>
+      <div class="col-hdr" style="background: #0f766e;">校訂課程（統整性主題／其他類）</div>
+
+      <!-- 低年級 -->
+      <div class="stage-cell" style="background: #fef3c7; border: 1.8px solid #f59e0b;">
+        <div class="stage-title" style="color: #92400e;">低年級</div>
+        <div class="stage-sub" style="color: #b45309;">（一～二年級）</div>
+        <div class="stage-badge" style="background: #f59e0b;">啟蒙・感知・體驗</div>
+        <div class="stage-hours" style="color: #78350f;">每週總節數：23 節<br>部定 20 ＋ 校訂 3</div>
+        <div class="stage-arrow">⬇ 縱向遞進</div>
+      </div>
+
+      <div class="course-cell filterable" data-tags="v-低碳 v-人文 v-社群 v-行動 axis-2 axis-3 axis-4">
+        <div>
+          <strong>領域節數（20 節）：</strong>國(6)、本土/新住民(1)、數(4)、生活(6)、健體(3)
+          <ul>
+            <li><strong>讀寫與人文：</strong>親近大草坡、大草坡詩歌 1–2、班級共讀書 8–9 本</li>
+            <li><strong>藝術與美感：</strong>線畫、珍珠/紙版畫、草間彌生／畢卡索／莫札特</li>
+            <li><strong>健康與生活：</strong>活力健康操、拍球/跳繩樂活盃、龍埔校歌、食在營養</li>
+          </ul>
+        </div>
+        <div class="axis-note" style="color: #0f766e;">橫向跨域：軸二(讀寫)、軸三(生態)、軸四(樂活)</div>
+      </div>
+
+      <div class="course-cell filterable" data-tags="v-人文 v-社群 axis-1" style="background: var(--community-bg); border-color: #93c5fd;">
+        <div>
+          <span class="course-pill" style="background: var(--community);">龍埔英閱繪（每週 2 節）</span>
+          <ul>
+            <li><strong>一上：</strong>ABC 字母闖關、數字唱跳</li>
+            <li><strong>一下：</strong>ABC 字母創作、英語同樂會闖關</li>
+            <li><strong>二年級：</strong>Phonics Chant、英語歌謠與唸謠表演</li>
+            <li>繪本聽說啟蒙，營造生活化雙語情境</li>
+          </ul>
+        </div>
+        <div class="axis-note" style="color: #1d4ed8;">軸一｜雙語生活情境化（協同外師）</div>
+      </div>
+
+      <div class="course-cell filterable" data-tags="v-人文 axis-2" style="background: var(--it-bg); border: 1.5px dashed #c4b5fd; text-align: center; justify-content: center;">
+        <div>
+          <strong style="color: #5b21b6; font-size: 13.5px;">（三年級起實施資轉課程）</strong>
+          <p style="margin: 6px 0; color: #475569;">低年級資訊素養奠基階段：<br>結合生活課程與走讀繪本，認識校園數位學習規範</p>
+        </div>
+        <div class="axis-note" style="color: #6d28d9;">向上銜接 ➔ 龍埔 GRS 我最行</div>
+      </div>
+
+      <div class="course-cell filterable" data-tags="v-低碳 v-人文 v-行動 axis-2 axis-3" style="background: var(--low-carbon-bg); border-color: #6ee7b7;">
+        <div>
+          <span class="course-pill" style="background: #0f766e;">走讀龍埔（每週 1 節｜全學年 44 節）</span>
+          <ul>
+            <li><strong>一年級：</strong>大草坡悠遊、校園集章、嘓嘓探險記、花草實地探查、認識節慶、低碳環保小尖兵（垃圾分類）、防災避難包</li>
+            <li><strong>二年級：</strong>龍埔五小龍／八大景、臺灣欒樹等校樹、防災水溺安全、資源回收教育、文化小學堂、戶外教育（社教場所）</li>
+          </ul>
+        </div>
+        <div class="axis-note" style="color: #047857;">總綱：A1, A2, B3, C1–C3｜跨域：生活、國語文、綜合、健體（軸二、三）</div>
+      </div>
+
+      <!-- 中年級 -->
+      <div class="stage-cell" style="background: #dbeafe; border: 1.8px solid #3b82f6;">
+        <div class="stage-title" style="color: #1e3a8a;">中年級</div>
+        <div class="stage-sub" style="color: #1d4ed8;">（三～四年級）</div>
+        <div class="stage-badge" style="background: #2563eb;">探索・連結・深化</div>
+        <div class="stage-hours" style="color: #1e3a8a;">每週總節數：29 節<br>部定 25 ＋ 校訂 4</div>
+        <div class="stage-arrow">⬇ 縱向遞進</div>
+      </div>
+
+      <div class="course-cell filterable" data-tags="v-低碳 v-人文 v-社群 v-行動 axis-1 axis-2 axis-3 axis-4">
+        <div>
+          <strong>領域節數（25 節）：</strong>國(5)、英(1)、本土/新住民(1)、數(4)、社(3)、自(3)、藝(3)、自編綜合(2)、健體(3)
+          <ul>
+            <li><strong>讀寫創作：</strong>大草坡五感心智圖與故事小書、共讀書 9–10 本</li>
+            <li><strong>生態家鄉：</strong>校園植物、探究龍埔濕地、三峽老街／藍染、先民器具</li>
+            <li><strong>藝術科技：</strong>軟塑/樹脂版畫、米羅／秀拉／貝多芬／巴赫、籃球大進擊</li>
+            <li><strong>生活實踐：</strong>認識校徽、珍惜水資源、我的夢想職業、滅火防災訓練</li>
+          </ul>
+        </div>
+        <div class="axis-note" style="color: #0f766e;">橫向跨域：軸一(雙語)、軸二(讀寫)、軸三(濕地/三峽)、軸四(樂活)</div>
+      </div>
+
+      <div class="course-cell filterable" data-tags="v-人文 v-社群 axis-1" style="background: var(--community-bg); border-color: #93c5fd;">
+        <div>
+          <span class="course-pill" style="background: var(--community);">龍埔英閱繪（每週 2 節）</span>
+          <ul>
+            <li><strong>三年級：</strong>英語歌曲教學、生活英語表達</li>
+            <li><strong>四年級：</strong>英語童詩創作教學與朗誦表演</li>
+            <li>結合校本繪本與節慶主題，串聯部定英語(1 節)形成每週 3 節英語沉浸環境</li>
+          </ul>
+        </div>
+        <div class="axis-note" style="color: #1d4ed8;">軸一｜雙語繪本深化與創作表達</div>
+      </div>
+
+      <div class="course-cell filterable" data-tags="v-人文 v-行動 axis-2" style="background: var(--it-bg); border-color: #c4b5fd;">
+        <div>
+          <span class="course-pill" style="background: var(--it-purple);">龍埔 GRS 我最行（每週 1 節）</span>
+          <ul>
+            <li><strong>三年級：</strong>認識電腦、打字迅猛龍、開啟 Google 新視野（雲端與個人化）</li>
+            <li><strong>四年級：</strong>文書處理、網路應用與資訊檢索</li>
+            <li><strong>素養：</strong>A1, A2, B1, B2, B3, C1</li>
+          </ul>
+        </div>
+        <div class="axis-note" style="color: #6d28d9;">軸二｜支援人文閱讀數位探究</div>
+      </div>
+
+      <div class="course-cell filterable" data-tags="v-人文 v-社群 axis-2 axis-3" style="background: var(--low-carbon-bg); border-color: #6ee7b7;">
+        <div>
+          <span class="course-pill" style="background: #0f766e;">人文閱讀（每週 1 節｜全學年 44 節）</span>
+          <ul>
+            <li><strong>三年級：</strong>開學新氣象（圖書館開館）、閱讀不偏食（圖書分類）、龍埔好朋友（與作家有約）、閱讀策略指導（心智圖）、聆聽故事</li>
+            <li><strong>四年級：</strong>圖書資訊利用與媒體識讀、多元閱讀策略、生命／環境／國際主題閱讀，開啟自我探險旅程</li>
+          </ul>
+        </div>
+        <div class="axis-note" style="color: #047857;">跨域：國語文、社會、自然、藝術、綜合｜縱向銜接：走讀 ➔ 人文閱讀 ➔ 數位閱讀寫作</div>
+      </div>
+
+      <!-- 高年級 -->
+      <div class="stage-cell" style="background: #dcfce7; border: 1.8px solid #16a34a;">
+        <div class="stage-title" style="color: #14532d;">高年級</div>
+        <div class="stage-sub" style="color: #15803d;">（五～六年級）</div>
+        <div class="stage-badge" style="background: #16a34a;">探究・創新・實踐</div>
+        <div class="stage-hours" style="color: #14532d;">每週總節數：32 節<br>部定 26 ＋ 校訂 6</div>
+      </div>
+
+      <div class="course-cell filterable" data-tags="v-低碳 v-人文 v-社群 v-行動 axis-1 axis-2 axis-3 axis-4">
+        <div>
+          <strong>領域節數（26 節）：</strong>國(5)、英(2)、本土/新住民(1)、數(4)、社(3)、自(3)、藝(3)、自編綜合(2)、健體(3)
+          <ul>
+            <li><strong>生態永續：</strong>龍埔生態廊道、植物探險家、環境檢測、龍埔綠建築 1–2</li>
+            <li><strong>在地與公民：</strong>三峽發展史、自治市長選舉、服務志氣揚、畢業感恩餐會</li>
+            <li><strong>藝術展能：</strong>單版複刻／新孔版畫、李梅樹／馬諦斯／舒伯特／普契尼、畢業美展與歌曲</li>
+            <li><strong>體能與共讀：</strong>樂樂棒球、排球大作戰、水域活動體驗、共讀書 9–10 本</li>
+          </ul>
+        </div>
+        <div class="axis-note" style="color: #0f766e;">橫向跨域：全軸線綜合實踐（搭配 Chromebook 自主學習）</div>
+      </div>
+
+      <div class="course-cell filterable" data-tags="v-人文 v-社群 v-行動 axis-1" style="background: var(--community-bg); border-color: #93c5fd;">
+        <div>
+          <span class="course-pill" style="background: var(--community);">龍埔英閱繪（每週 1 節）</span>
+          <ul>
+            <li><strong>五年級：</strong>英語讀者劇場比賽與延伸練習</li>
+            <li><strong>六年級：</strong>英語畢業歌曲遴選與大合唱表演</li>
+            <li>結合部定英語(2 節)＋校訂國際教育(1 節)，建構高年級完整雙語表達與全球視野課程群</li>
+          </ul>
+        </div>
+        <div class="axis-note" style="color: #1d4ed8;">軸一｜雙語舞台展現與國際連結</div>
+      </div>
+
+      <div class="course-cell filterable" data-tags="v-人文 v-行動 axis-2" style="background: var(--it-bg); border-color: #c4b5fd;">
+        <div>
+          <span class="course-pill" style="background: var(--it-purple);">龍埔媒體設計家（每週 1 節）</span>
+          <ul>
+            <li><strong>五年級：</strong>簡報製作、在地專題設計（好店！給不給推？）</li>
+            <li><strong>六年級：</strong>數位影像與影音編輯製作</li>
+            <li>跨域整合藝文(藝 1-III-3)與資訊法治，<strong>素養：</strong>A2, A3, B2, B3, C1, C2, C3</li>
+          </ul>
+        </div>
+        <div class="axis-note" style="color: #6d28d9;">軸二｜協作數位閱讀寫作與美感創作</div>
+      </div>
+
+      <div class="course-cell filterable" data-tags="v-低碳 v-人文 v-社群 v-行動 axis-1 axis-2 axis-3 axis-4" style="background: var(--low-carbon-bg); border-color: #6ee7b7;">
+        <div>
+          <div class="subcourse-box filterable" data-tags="v-人文 v-行動 axis-2" style="border-color: #10b981;">
+            <div class="subcourse-head">
+              <span class="course-pill" style="background: #0f766e; margin: 0;">數位閱讀寫作（2 節）</span>
+              <span style="font-size: 11px; font-weight: 700; color: #065f46;">A1, A2, B2, C3｜軸二</span>
+            </div>
+            <div><strong>跨域：國語文、藝術、綜合＋資訊</strong>｜經典文學二創與 AI 視覺共創、廣告與假新聞媒體識讀、5W1H 龍埔小主播、數位公民宣言。</div>
+          </div>
+
+          <div class="subcourse-box filterable" data-tags="v-低碳 v-社群 v-行動 axis-1 axis-3" style="border-color: #3b82f6;">
+            <div class="subcourse-head">
+              <span class="course-pill" style="background: var(--community); margin: 0;">國際教育（1 節）</span>
+              <span style="font-size: 11px; font-weight: 700; color: #1e40af;">全球素養×低碳實踐｜軸一、三</span>
+            </div>
+            <div><strong>跨域：社會、綜合活動（六年級延伸健體、藝術）</strong>｜探究聯合國 <strong>SDG 1～SDG 17 共 16 項（其中 SDG 9 未實施）</strong>：五上 SDG 1–4、五下 SDG 5–8、六上 SDG 10–13、六下 SDG 14–17，結合「國E12」構思永續行動策略。</div>
+          </div>
+
+          <div class="subcourse-box filterable" data-tags="v-社群 v-行動 axis-4" style="border-color: #f59e0b;">
+            <div class="subcourse-head">
+              <span class="course-pill" style="background: #d97706; margin: 0;">差異化數學（其他類 1 節）</span>
+              <span style="font-size: 11px; font-weight: 700; color: #92400e;">A1,A2,B1,B2,B3,C2｜軸四</span>
+            </div>
+            <div><strong>跨域：數學、綜合活動、社會＋資訊</strong>｜結合綜合生活情境與國教院數位平台 AI 助教，強化小組合作解題與系統思考問題解決力。</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Layer 5: 橫向跨域整合四大軸線 -->
+    <section class="axes-wrap">
+      <h2 class="axes-title">橫向跨域整合四大軸線（貫穿部定課程、英轉、資轉與校訂課程之橫向連結）</h2>
+      <div class="axes-grid">
+        <div class="axis-card filterable" data-tags="v-人文 v-社群 axis-1" style="background: var(--community-bg); border-color: #3b82f6;">
+          <strong style="color: #1d4ed8;">軸一｜雙語國際跨域軸</strong>
+          部定英語／社會／綜合／健體／藝術 ↔ 英轉《龍埔英閱繪》↔ 校訂《國際教育 SDG 1–17（不含 9）》＋外師協同／生活雙語實驗
+        </div>
+        <div class="axis-card filterable" data-tags="v-人文 v-行動 axis-2" style="background: var(--it-bg); border-color: #8b5cf6;">
+          <strong style="color: #5b21b6;">軸二｜讀寫數位媒體軸</strong>
+          部定國語文／藝術／綜合 ↔ 資轉《GRS 我最行→媒體設計家》↔ 校訂《走讀龍埔→人文閱讀→數位閱讀寫作》
+        </div>
+        <div class="axis-card filterable" data-tags="v-低碳 v-行動 axis-3" style="background: var(--low-carbon-bg); border-color: #10b981;">
+          <strong style="color: #047857;">軸三｜低碳生態家鄉軸</strong>
+          部定生活／自然／社會／綜合 ↔ 校訂《走讀龍埔》↔《國際教育 SDG 1–17（不含 9）》＋大草坡／濕地／綠建築／三峽走讀
+        </div>
+        <div class="axis-card filterable" data-tags="v-社群 v-行動 axis-4" style="background: var(--action-bg); border-color: #f59e0b;">
+          <strong style="color: #b45309;">軸四｜邏輯展能樂活軸</strong>
+          部定數學／綜合／健體／藝術 ↔ 校訂《差異化數學 (AI 助教)》＋體育樂活盃／校園藝術秀／特教適性支持
+        </div>
+      </div>
+    </section>
+
+    <!-- Layer 6: 支持系統 -->
+    <section class="support-grid">
+      <div class="support-card" style="background: var(--humanities-bg); border-color: #fdba74;">
+        <h3 style="color: #9a3412;">學校行事課程與法定教育議題融入（全校性情境實踐）</h3>
+        <p>• <strong>閱讀與展能：</strong>週三無聲共讀、圖書館每月主題、學年共讀書箱、龍時代校刊、龍飛 PHONE 舞、校園藝術秀、體育樂活盃</p>
+        <p>• <strong>法定議題融入：</strong>性別平等、性侵害防治、環境、家庭、家暴防治、全民國防、國際、交通安全、生命、戶外、品德、反毒反霸凌</p>
+      </div>
+      <div class="support-card" style="background: var(--community-bg); border-color: #93c5fd;">
+        <h3 style="color: #1e40af;">GRS 數位環境、教師專業學習社群與適性支持系統</h3>
+        <p>• <strong>數位支持：</strong>Google Reference School (GRS) 認證、高年級 Chromebook／中年級平板載具、四學（自學/互學/共學）教學</p>
+        <p>• <strong>社群與特教：</strong>學年／領域／生活雙語／自然健體雙語／媒體素養／數位學習社群；分散式資源班（簡化、減量、分解、替代、重整）</p>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const app = document.getElementById('app');
+    const buttons = document.querySelectorAll('.toolbar .btn[data-filter]');
+    const items = document.querySelectorAll('.filterable');
+
+    function setFilter(tag) {
+      buttons.forEach(b => b.classList.toggle('active', b.dataset.filter === tag));
+      if (tag === 'all') {
+        app.classList.remove('filtering');
+        items.forEach(el => el.classList.remove('matched'));
+        return;
+      }
+      app.classList.add('filtering');
+      items.forEach(el => {
+        const tags = (el.dataset.tags || '').split(/\s+/);
+        el.classList.toggle('matched', tags.includes(tag));
+      });
+    }
+
+    buttons.forEach(btn => {
+      btn.addEventListener('click', () => setFilter(btn.dataset.filter));
+    });
+  </script>
+</body>
+</html>
