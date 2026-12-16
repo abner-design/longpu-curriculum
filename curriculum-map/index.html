@@ -384,18 +384,48 @@
     }
     .support-card p { margin: 2px 0; }
 
-    @media (max-width: 1180px) {
+    @media screen and (max-width: 1180px) {
       .competencies-grid { grid-template-columns: repeat(3, 1fr); }
       .matrix { grid-template-columns: 1fr; }
       .axes-grid, .concepts-grid, .support-grid { grid-template-columns: 1fr; }
     }
 
     @media print {
-      @page { size: A3 landscape; margin: 8mm; }
-      body { background: #ffffff; padding: 0; }
+      @page { size: A3 landscape; margin: 6mm; }
+      * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      body {
+        background: #ffffff;
+        padding: 0;
+        zoom: 0.92;
+      }
       .toolbar { display: none !important; }
-      .page { box-shadow: none; border: none; padding: 8px; max-width: 100%; }
+      .page {
+        box-shadow: none;
+        border: none;
+        padding: 4px;
+        max-width: 100%;
+        width: 100%;
+      }
+      .hero { padding: 10px 16px; margin-bottom: 8px; }
+      .hero h1 { font-size: 20px; }
+      .concepts-grid { grid-template-columns: repeat(3, 1fr) !important; gap: 8px; margin-bottom: 8px; }
+      .competencies-grid { grid-template-columns: repeat(6, 1fr) !important; gap: 8px; margin-bottom: 8px; }
+      .matrix { grid-template-columns: 132px 1.45fr 1fr 1fr 1.55fr !important; gap: 8px; margin-bottom: 8px; }
+      .axes-grid { grid-template-columns: repeat(4, 1fr) !important; gap: 8px; }
+      .support-grid { grid-template-columns: 1fr 1fr !important; gap: 8px; }
+      .axes-wrap { padding: 8px 10px; margin-bottom: 8px; }
+      .concept-card, .comp-card, .stage-cell, .course-cell, .axis-card, .support-card {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
       .filtering .filterable { opacity: 1 !important; filter: none !important; box-shadow: var(--shadow) !important; }
+    }
+
+    @media print and (max-width: 1200px) {
+      body { zoom: 0.72; }
     }
   </style>
 </head>
